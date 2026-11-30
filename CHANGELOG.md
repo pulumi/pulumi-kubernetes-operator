@@ -3,6 +3,8 @@ CHANGELOG
 
 ## Unreleased
 
+- Helm: grant the operator the TokenReview and SubjectAccessReview permissions its secure metrics endpoint needs, add a `metrics-reader` ClusterRole, and let the ServiceMonitor scrape over HTTPS with `serviceMonitor.scheme`, `tlsConfig` and `authorization`
+
 ## 2.11.0 (2026-12-8)
 
 ### New features
