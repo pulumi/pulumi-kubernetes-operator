@@ -104,7 +104,13 @@ Either type or default is required.<br/>
         <td>
           packages specifies external packages to be installed before running the program.
 This allows declaring parameterized packages and VCS-based components.
-Keys are package names, values are package specifications (URLs, versions, etc.).<br/>
+Keys are package names, values are package specifications. A value is one of:
+a VCS URL with a commit, tag, or branch (e.g. "https://github.com/org/repo@v1.2.3"),
+a registry URL with a version or range (e.g. "https://registry.example.com/pkg@^1.5.0"),
+or a local path (e.g. "file://./components/networking"). A Stack that uses programRef
+only receives the generated Pulumi.yaml, so a file:// path must already exist in the
+Stack's workspace, for example from a Git or Flux source.
+See docs/program-packages.md for examples.<br/>
         </td>
         <td>false</td>
       </tr><tr>
