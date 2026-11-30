@@ -184,3 +184,10 @@ serviceMonitor:
   # Set of labels to transfer on the Kubernetes Service onto the target.
   # targetLabels: []
   # metricRelabelings: []
+
+  # -- (string) Scrape scheme; empty follows `controller.metricsSecure`.
+  scheme: ""
+  # -- Scrape TLS config; the secure endpoint's default certificate is self-signed.
+  tlsConfig: {}
+  # -- Scrape authorization; the token's identity needs the `<fullname>-metrics-reader` ClusterRole.
+  authorization: {}

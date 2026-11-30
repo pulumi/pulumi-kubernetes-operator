@@ -4,6 +4,7 @@ CHANGELOG
 ## Unreleased
 
 - The fetch container exits early for git and Flux sources if /share/workspace exists already, such as in a restarted Pod. [#1537](https://github.com/pulumi/pulumi-kubernetes-operator/pull/1537)
+- Helm: grant the operator the TokenReview and SubjectAccessReview permissions its secure metrics endpoint needs, add a `metrics-reader` ClusterRole, and let the ServiceMonitor scrape over HTTPS with `serviceMonitor.scheme`, `tlsConfig` and `authorization` [#1498](https://github.com/pulumi/pulumi-kubernetes-operator/pull/1498)
 
 ## 2.11.1 (2026-12-16)
 

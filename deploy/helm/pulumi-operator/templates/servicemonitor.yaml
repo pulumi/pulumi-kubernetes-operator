@@ -14,6 +14,15 @@ metadata:
 spec:
   endpoints:
   - targetPort: 8383
+    scheme: {{ .Values.serviceMonitor.scheme | default (ternary "https" "http" .Values.controller.metricsSecure) }}
+{{- with .Values.serviceMonitor.tlsConfig }}
+    tlsConfig:
+{{ toYaml . | indent 6 }}
+{{- end }}
+{{- with .Values.serviceMonitor.authorization }}
+    authorization:
+{{ toYaml . | indent 6 }}
+{{- end }}
 {{- if .Values.serviceMonitor.interval }}
     interval: {{ .Values.serviceMonitor.interval }}
 {{- end }}
