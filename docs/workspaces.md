@@ -182,7 +182,7 @@ More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-co
         <td>false</td>
       </tr><tr>
         <td><b>securityProfile</b></td>
-        <td>string</td>
+        <td>enum</td>
         <td>
           SecurityProfile applies a security profile to the workspace.
 The restricted profile (default) runs the pod as a non-root user and with a security context that conforms with
@@ -190,6 +190,7 @@ the Restricted policy of the Pod Security Standards.
 The baseline profile runs the pod as the root user and with a security context that conforms with
 the Baseline policy of the Pod Security Standards.<br/>
           <br/>
+            <i>Enum</i>: , baseline, restricted<br/>
             <i>Default</i>: restricted<br/>
         </td>
         <td>false</td>
@@ -830,7 +831,9 @@ format git@github.com:org/repository.git.<br/>
         <td>object</td>
         <td>
           Token is a Git personal access token in replacement of
-your password.<br/>
+your password. The token only needs read access to the repository contents.
+On GitHub, a fine-grained token needs the "Contents: Read-only" repository
+permission, and a classic token needs the "repo" scope.<br/>
         </td>
         <td>false</td>
       </tr><tr>
@@ -1128,7 +1131,9 @@ More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/nam
 
 
 Token is a Git personal access token in replacement of
-your password.
+your password. The token only needs read access to the repository contents.
+On GitHub, a fine-grained token needs the "Contents: Read-only" repository
+permission, and a classic token needs the "repo" scope.
 
 <table>
     <thead>
