@@ -426,12 +426,11 @@ spec:
                 additionalProperties:
                   description: |-
                     ResourceRef identifies a resource from which information can be loaded.
-                    Environment variables, files on the filesystem, Kubernetes Secrets and literal
-                    strings are currently supported.
+                    Kubernetes Secrets and literal strings are currently supported.
                   properties:
                     env:
-                      description: Env selects an environment variable set on the
-                        operator process
+                      description: Env is deprecated and has no effect. A reference
+                        of type Env is rejected.
                       properties:
                         name:
                           description: Name of the environment variable
@@ -440,8 +439,8 @@ spec:
                       - name
                       type: object
                     filesystem:
-                      description: FileSystem selects a file on the operator's file
-                        system
+                      description: FileSystem is deprecated and has no effect. A reference
+                        of type FS is rejected.
                       properties:
                         path:
                           description: Path on the filesystem to use to load information
@@ -470,8 +469,8 @@ spec:
                           type: string
                         namespace:
                           description: |-
-                            Namespace where the Secret is stored. Deprecated; non-empty values will be considered invalid
-                            unless namespace isolation is disabled in the controller.
+                            Namespace is deprecated and must be left empty. The operator reads a Secret
+                            only from the Stack's own namespace.
                           type: string
                       required:
                       - key
@@ -480,7 +479,10 @@ spec:
                     type:
                       description: |-
                         SelectorType is required and signifies the type of selector. Must be one of:
-                        Env, FS, Secret, Literal
+                        Secret, Literal. A gitAuth reference accepts Secret only.
+                      enum:
+                      - Secret
+                      - Literal
                       type: string
                   required:
                   - type
@@ -546,23 +548,25 @@ spec:
               gitAuth:
                 description: |-
                   (optional) GitAuth allows configuring git authentication options
-                  There are 3 different authentication options:
+                  There are 4 different authentication options:
                     * SSH private key (and its optional password)
                     * Personal access token
                     * Basic auth username and password
+                    * GitHub App (app ID, installation ID, and private key)
                   Only one authentication mode will be considered if more than one option is specified,
-                  with ssh private key/password preferred first, then personal access token, and finally
-                  basic auth credentials.
+                  with ssh private key/password preferred first, then personal access token, then
+                  GitHub App credentials, and finally basic auth credentials.
                 properties:
                   accessToken:
                     description: |-
-                      ResourceRef identifies a resource from which information can be loaded.
-                      Environment variables, files on the filesystem, Kubernetes Secrets and literal
-                      strings are currently supported.
+                      PersonalAccessToken is a reference to a token that grants read access to the
+                      repository contents. On GitHub, a fine-grained token needs the "Contents: Read-only"
+                      repository permission, and a classic token needs the "repo" scope.
+                      The reference must name a Kubernetes Secret.
                     properties:
                       env:
-                        description: Env selects an environment variable set on the
-                          operator process
+                        description: Env is deprecated and has no effect. A reference
+                          of type Env is rejected.
                         properties:
                           name:
                             description: Name of the environment variable
@@ -571,8 +575,8 @@ spec:
                         - name
                         type: object
                       filesystem:
-                        description: FileSystem selects a file on the operator's file
-                          system
+                        description: FileSystem is deprecated and has no effect. A
+                          reference of type FS is rejected.
                         properties:
                           path:
                             description: Path on the filesystem to use to load information
@@ -601,8 +605,8 @@ spec:
                             type: string
                           namespace:
                             description: |-
-                              Namespace where the Secret is stored. Deprecated; non-empty values will be considered invalid
-                              unless namespace isolation is disabled in the controller.
+                              Namespace is deprecated and must be left empty. The operator reads a Secret
+                              only from the Stack's own namespace.
                             type: string
                         required:
                         - key
@@ -611,11 +615,18 @@ spec:
                       type:
                         description: |-
                           SelectorType is required and signifies the type of selector. Must be one of:
-                          Env, FS, Secret, Literal
+                          Secret, Literal. A gitAuth reference accepts Secret only.
+                        enum:
+                        - Secret
+                        - Literal
                         type: string
                     required:
                     - type
                     type: object
+                    x-kubernetes-validations:
+                    - message: A gitAuth reference supports type Secret only. Store
+                        the credential in a Kubernetes Secret and reference it.
+                      rule: self.type == 'Secret'
                   basicAuth:
                     description: |-
                       BasicAuth configures git authentication through basic auth —
@@ -623,13 +634,12 @@ spec:
                     properties:
                       password:
                         description: |-
-                          ResourceRef identifies a resource from which information can be loaded.
-                          Environment variables, files on the filesystem, Kubernetes Secrets and literal
-                          strings are currently supported.
+                          Password is the password for the account named by userName.
+                          The reference must name a Kubernetes Secret.
                         properties:
                           env:
-                            description: Env selects an environment variable set on
-                              the operator process
+                            description: Env is deprecated and has no effect. A reference
+                              of type Env is rejected.
                             properties:
                               name:
                                 description: Name of the environment variable
@@ -638,8 +648,8 @@ spec:
                             - name
                             type: object
                           filesystem:
-                            description: FileSystem selects a file on the operator's
-                              file system
+                            description: FileSystem is deprecated and has no effect.
+                              A reference of type FS is rejected.
                             properties:
                               path:
                                 description: Path on the filesystem to use to load
@@ -668,8 +678,8 @@ spec:
                                 type: string
                               namespace:
                                 description: |-
-                                  Namespace where the Secret is stored. Deprecated; non-empty values will be considered invalid
-                                  unless namespace isolation is disabled in the controller.
+                                  Namespace is deprecated and must be left empty. The operator reads a Secret
+                                  only from the Stack's own namespace.
                                 type: string
                             required:
                             - key
@@ -678,20 +688,27 @@ spec:
                           type:
                             description: |-
                               SelectorType is required and signifies the type of selector. Must be one of:
-                              Env, FS, Secret, Literal
+                              Secret, Literal. A gitAuth reference accepts Secret only.
+                            enum:
+                            - Secret
+                            - Literal
                             type: string
                         required:
                         - type
                         type: object
+                        x-kubernetes-validations:
+                        - message: A gitAuth reference supports type Secret only.
+                            Store the credential in a Kubernetes Secret and reference
+                            it.
+                          rule: self.type == 'Secret'
                       userName:
                         description: |-
-                          ResourceRef identifies a resource from which information can be loaded.
-                          Environment variables, files on the filesystem, Kubernetes Secrets and literal
-                          strings are currently supported.
+                          UserName is the account name that grants access to the repository.
+                          The reference must name a Kubernetes Secret.
                         properties:
                           env:
-                            description: Env selects an environment variable set on
-                              the operator process
+                            description: Env is deprecated and has no effect. A reference
+                              of type Env is rejected.
                             properties:
                               name:
                                 description: Name of the environment variable
@@ -700,8 +717,8 @@ spec:
                             - name
                             type: object
                           filesystem:
-                            description: FileSystem selects a file on the operator's
-                              file system
+                            description: FileSystem is deprecated and has no effect.
+                              A reference of type FS is rejected.
                             properties:
                               path:
                                 description: Path on the filesystem to use to load
@@ -730,8 +747,8 @@ spec:
                                 type: string
                               namespace:
                                 description: |-
-                                  Namespace where the Secret is stored. Deprecated; non-empty values will be considered invalid
-                                  unless namespace isolation is disabled in the controller.
+                                  Namespace is deprecated and must be left empty. The operator reads a Secret
+                                  only from the Stack's own namespace.
                                 type: string
                             required:
                             - key
@@ -740,11 +757,19 @@ spec:
                           type:
                             description: |-
                               SelectorType is required and signifies the type of selector. Must be one of:
-                              Env, FS, Secret, Literal
+                              Secret, Literal. A gitAuth reference accepts Secret only.
+                            enum:
+                            - Secret
+                            - Literal
                             type: string
                         required:
                         - type
                         type: object
+                        x-kubernetes-validations:
+                        - message: A gitAuth reference supports type Secret only.
+                            Store the credential in a Kubernetes Secret and reference
+                            it.
+                          rule: self.type == 'Secret'
                     required:
                     - password
                     - userName
@@ -754,14 +779,17 @@ spec:
                       GitHubAppAuth configures GitHub App-based authentication for git operations.
                       The operator exchanges the app credentials for a short-lived installation access token.
                       All three fields are required and must reference a Kubernetes Secret.
+                      The app must be installed on the repository and needs the "Contents: Read-only"
+                      repository permission.
                     properties:
                       appID:
-                        description: AppID is the numeric GitHub App ID, stored as
-                          a string in a Kubernetes Secret.
+                        description: |-
+                          AppID is the numeric GitHub App ID.
+                          The reference must name a Kubernetes Secret.
                         properties:
                           env:
-                            description: Env selects an environment variable set on
-                              the operator process
+                            description: Env is deprecated and has no effect. A reference
+                              of type Env is rejected.
                             properties:
                               name:
                                 description: Name of the environment variable
@@ -770,8 +798,8 @@ spec:
                             - name
                             type: object
                           filesystem:
-                            description: FileSystem selects a file on the operator's
-                              file system
+                            description: FileSystem is deprecated and has no effect.
+                              A reference of type FS is rejected.
                             properties:
                               path:
                                 description: Path on the filesystem to use to load
@@ -800,8 +828,8 @@ spec:
                                 type: string
                               namespace:
                                 description: |-
-                                  Namespace where the Secret is stored. Deprecated; non-empty values will be considered invalid
-                                  unless namespace isolation is disabled in the controller.
+                                  Namespace is deprecated and must be left empty. The operator reads a Secret
+                                  only from the Stack's own namespace.
                                 type: string
                             required:
                             - key
@@ -810,18 +838,27 @@ spec:
                           type:
                             description: |-
                               SelectorType is required and signifies the type of selector. Must be one of:
-                              Env, FS, Secret, Literal
+                              Secret, Literal. A gitAuth reference accepts Secret only.
+                            enum:
+                            - Secret
+                            - Literal
                             type: string
                         required:
                         - type
                         type: object
+                        x-kubernetes-validations:
+                        - message: A gitAuth reference supports type Secret only.
+                            Store the credential in a Kubernetes Secret and reference
+                            it.
+                          rule: self.type == 'Secret'
                       installationID:
-                        description: InstallationID is the numeric GitHub App installation
-                          ID, stored as a string in a Kubernetes Secret.
+                        description: |-
+                          InstallationID is the numeric GitHub App installation ID.
+                          The reference must name a Kubernetes Secret.
                         properties:
                           env:
-                            description: Env selects an environment variable set on
-                              the operator process
+                            description: Env is deprecated and has no effect. A reference
+                              of type Env is rejected.
                             properties:
                               name:
                                 description: Name of the environment variable
@@ -830,8 +867,8 @@ spec:
                             - name
                             type: object
                           filesystem:
-                            description: FileSystem selects a file on the operator's
-                              file system
+                            description: FileSystem is deprecated and has no effect.
+                              A reference of type FS is rejected.
                             properties:
                               path:
                                 description: Path on the filesystem to use to load
@@ -860,8 +897,8 @@ spec:
                                 type: string
                               namespace:
                                 description: |-
-                                  Namespace where the Secret is stored. Deprecated; non-empty values will be considered invalid
-                                  unless namespace isolation is disabled in the controller.
+                                  Namespace is deprecated and must be left empty. The operator reads a Secret
+                                  only from the Stack's own namespace.
                                 type: string
                             required:
                             - key
@@ -870,18 +907,27 @@ spec:
                           type:
                             description: |-
                               SelectorType is required and signifies the type of selector. Must be one of:
-                              Env, FS, Secret, Literal
+                              Secret, Literal. A gitAuth reference accepts Secret only.
+                            enum:
+                            - Secret
+                            - Literal
                             type: string
                         required:
                         - type
                         type: object
+                        x-kubernetes-validations:
+                        - message: A gitAuth reference supports type Secret only.
+                            Store the credential in a Kubernetes Secret and reference
+                            it.
+                          rule: self.type == 'Secret'
                       privateKey:
-                        description: PrivateKey is the PEM-encoded RSA private key
-                          of the GitHub App, stored in a Kubernetes Secret.
+                        description: |-
+                          PrivateKey is the PEM-encoded RSA private key of the GitHub App.
+                          The reference must name a Kubernetes Secret.
                         properties:
                           env:
-                            description: Env selects an environment variable set on
-                              the operator process
+                            description: Env is deprecated and has no effect. A reference
+                              of type Env is rejected.
                             properties:
                               name:
                                 description: Name of the environment variable
@@ -890,8 +936,8 @@ spec:
                             - name
                             type: object
                           filesystem:
-                            description: FileSystem selects a file on the operator's
-                              file system
+                            description: FileSystem is deprecated and has no effect.
+                              A reference of type FS is rejected.
                             properties:
                               path:
                                 description: Path on the filesystem to use to load
@@ -920,8 +966,8 @@ spec:
                                 type: string
                               namespace:
                                 description: |-
-                                  Namespace where the Secret is stored. Deprecated; non-empty values will be considered invalid
-                                  unless namespace isolation is disabled in the controller.
+                                  Namespace is deprecated and must be left empty. The operator reads a Secret
+                                  only from the Stack's own namespace.
                                 type: string
                             required:
                             - key
@@ -930,11 +976,19 @@ spec:
                           type:
                             description: |-
                               SelectorType is required and signifies the type of selector. Must be one of:
-                              Env, FS, Secret, Literal
+                              Secret, Literal. A gitAuth reference accepts Secret only.
+                            enum:
+                            - Secret
+                            - Literal
                             type: string
                         required:
                         - type
                         type: object
+                        x-kubernetes-validations:
+                        - message: A gitAuth reference supports type Secret only.
+                            Store the credential in a Kubernetes Secret and reference
+                            it.
+                          rule: self.type == 'Secret'
                     required:
                     - appID
                     - installationID
@@ -947,13 +1001,12 @@ spec:
                     properties:
                       password:
                         description: |-
-                          ResourceRef identifies a resource from which information can be loaded.
-                          Environment variables, files on the filesystem, Kubernetes Secrets and literal
-                          strings are currently supported.
+                          Password unlocks the private key, when the key is encrypted.
+                          The reference must name a Kubernetes Secret.
                         properties:
                           env:
-                            description: Env selects an environment variable set on
-                              the operator process
+                            description: Env is deprecated and has no effect. A reference
+                              of type Env is rejected.
                             properties:
                               name:
                                 description: Name of the environment variable
@@ -962,8 +1015,8 @@ spec:
                             - name
                             type: object
                           filesystem:
-                            description: FileSystem selects a file on the operator's
-                              file system
+                            description: FileSystem is deprecated and has no effect.
+                              A reference of type FS is rejected.
                             properties:
                               path:
                                 description: Path on the filesystem to use to load
@@ -992,8 +1045,8 @@ spec:
                                 type: string
                               namespace:
                                 description: |-
-                                  Namespace where the Secret is stored. Deprecated; non-empty values will be considered invalid
-                                  unless namespace isolation is disabled in the controller.
+                                  Namespace is deprecated and must be left empty. The operator reads a Secret
+                                  only from the Stack's own namespace.
                                 type: string
                             required:
                             - key
@@ -1002,20 +1055,27 @@ spec:
                           type:
                             description: |-
                               SelectorType is required and signifies the type of selector. Must be one of:
-                              Env, FS, Secret, Literal
+                              Secret, Literal. A gitAuth reference accepts Secret only.
+                            enum:
+                            - Secret
+                            - Literal
                             type: string
                         required:
                         - type
                         type: object
+                        x-kubernetes-validations:
+                        - message: A gitAuth reference supports type Secret only.
+                            Store the credential in a Kubernetes Secret and reference
+                            it.
+                          rule: self.type == 'Secret'
                       sshPrivateKey:
                         description: |-
-                          ResourceRef identifies a resource from which information can be loaded.
-                          Environment variables, files on the filesystem, Kubernetes Secrets and literal
-                          strings are currently supported.
+                          SSHPrivateKey is the private key that grants access to the repository.
+                          The reference must name a Kubernetes Secret.
                         properties:
                           env:
-                            description: Env selects an environment variable set on
-                              the operator process
+                            description: Env is deprecated and has no effect. A reference
+                              of type Env is rejected.
                             properties:
                               name:
                                 description: Name of the environment variable
@@ -1024,8 +1084,8 @@ spec:
                             - name
                             type: object
                           filesystem:
-                            description: FileSystem selects a file on the operator's
-                              file system
+                            description: FileSystem is deprecated and has no effect.
+                              A reference of type FS is rejected.
                             properties:
                               path:
                                 description: Path on the filesystem to use to load
@@ -1054,8 +1114,8 @@ spec:
                                 type: string
                               namespace:
                                 description: |-
-                                  Namespace where the Secret is stored. Deprecated; non-empty values will be considered invalid
-                                  unless namespace isolation is disabled in the controller.
+                                  Namespace is deprecated and must be left empty. The operator reads a Secret
+                                  only from the Stack's own namespace.
                                 type: string
                             required:
                             - key
@@ -1064,11 +1124,19 @@ spec:
                           type:
                             description: |-
                               SelectorType is required and signifies the type of selector. Must be one of:
-                              Env, FS, Secret, Literal
+                              Secret, Literal. A gitAuth reference accepts Secret only.
+                            enum:
+                            - Secret
+                            - Literal
                             type: string
                         required:
                         - type
                         type: object
+                        x-kubernetes-validations:
+                        - message: A gitAuth reference supports type Secret only.
+                            Store the credential in a Kubernetes Secret and reference
+                            it.
+                          rule: self.type == 'Secret'
                     required:
                     - sshPrivateKey
                     type: object
@@ -1202,12 +1270,11 @@ spec:
                 additionalProperties:
                   description: |-
                     ResourceRef identifies a resource from which information can be loaded.
-                    Environment variables, files on the filesystem, Kubernetes Secrets and literal
-                    strings are currently supported.
+                    Kubernetes Secrets and literal strings are currently supported.
                   properties:
                     env:
-                      description: Env selects an environment variable set on the
-                        operator process
+                      description: Env is deprecated and has no effect. A reference
+                        of type Env is rejected.
                       properties:
                         name:
                           description: Name of the environment variable
@@ -1216,8 +1283,8 @@ spec:
                       - name
                       type: object
                     filesystem:
-                      description: FileSystem selects a file on the operator's file
-                        system
+                      description: FileSystem is deprecated and has no effect. A reference
+                        of type FS is rejected.
                       properties:
                         path:
                           description: Path on the filesystem to use to load information
@@ -1246,8 +1313,8 @@ spec:
                           type: string
                         namespace:
                           description: |-
-                            Namespace where the Secret is stored. Deprecated; non-empty values will be considered invalid
-                            unless namespace isolation is disabled in the controller.
+                            Namespace is deprecated and must be left empty. The operator reads a Secret
+                            only from the Stack's own namespace.
                           type: string
                       required:
                       - key
@@ -1256,7 +1323,10 @@ spec:
                     type:
                       description: |-
                         SelectorType is required and signifies the type of selector. Must be one of:
-                        Env, FS, Secret, Literal
+                        Secret, Literal. A gitAuth reference accepts Secret only.
+                      enum:
+                      - Secret
+                      - Literal
                       type: string
                   required:
                   - type
@@ -10659,8 +10729,13 @@ spec:
                             type: object
                         type: object
                       securityProfile:
-                        description: SecurityProfile declares the security profile
-                          of the workspace, either baseline or restricted.
+                        description: |-
+                          SecurityProfile declares the security profile of the workspace, either baseline or restricted.
+                          The empty string stays valid because the API server applies the default only to an absent field.
+                        enum:
+                        - ""
+                        - baseline
+                        - restricted
                         type: string
                       serviceAccountName:
                         type: string
@@ -11057,12 +11132,11 @@ spec:
                 additionalProperties:
                   description: |-
                     ResourceRef identifies a resource from which information can be loaded.
-                    Environment variables, files on the filesystem, Kubernetes Secrets and literal
-                    strings are currently supported.
+                    Kubernetes Secrets and literal strings are currently supported.
                   properties:
                     env:
-                      description: Env selects an environment variable set on the
-                        operator process
+                      description: Env is deprecated and has no effect. A reference
+                        of type Env is rejected.
                       properties:
                         name:
                           description: Name of the environment variable
@@ -11071,8 +11145,8 @@ spec:
                       - name
                       type: object
                     filesystem:
-                      description: FileSystem selects a file on the operator's file
-                        system
+                      description: FileSystem is deprecated and has no effect. A reference
+                        of type FS is rejected.
                       properties:
                         path:
                           description: Path on the filesystem to use to load information
@@ -11101,8 +11175,8 @@ spec:
                           type: string
                         namespace:
                           description: |-
-                            Namespace where the Secret is stored. Deprecated; non-empty values will be considered invalid
-                            unless namespace isolation is disabled in the controller.
+                            Namespace is deprecated and must be left empty. The operator reads a Secret
+                            only from the Stack's own namespace.
                           type: string
                       required:
                       - key
@@ -11111,7 +11185,10 @@ spec:
                     type:
                       description: |-
                         SelectorType is required and signifies the type of selector. Must be one of:
-                        Env, FS, Secret, Literal
+                        Secret, Literal. A gitAuth reference accepts Secret only.
+                      enum:
+                      - Secret
+                      - Literal
                       type: string
                   required:
                   - type
@@ -11177,23 +11254,25 @@ spec:
               gitAuth:
                 description: |-
                   (optional) GitAuth allows configuring git authentication options
-                  There are 3 different authentication options:
+                  There are 4 different authentication options:
                     * SSH private key (and its optional password)
                     * Personal access token
                     * Basic auth username and password
+                    * GitHub App (app ID, installation ID, and private key)
                   Only one authentication mode will be considered if more than one option is specified,
-                  with ssh private key/password preferred first, then personal access token, and finally
-                  basic auth credentials.
+                  with ssh private key/password preferred first, then personal access token, then
+                  GitHub App credentials, and finally basic auth credentials.
                 properties:
                   accessToken:
                     description: |-
-                      ResourceRef identifies a resource from which information can be loaded.
-                      Environment variables, files on the filesystem, Kubernetes Secrets and literal
-                      strings are currently supported.
+                      PersonalAccessToken is a reference to a token that grants read access to the
+                      repository contents. On GitHub, a fine-grained token needs the "Contents: Read-only"
+                      repository permission, and a classic token needs the "repo" scope.
+                      The reference must name a Kubernetes Secret.
                     properties:
                       env:
-                        description: Env selects an environment variable set on the
-                          operator process
+                        description: Env is deprecated and has no effect. A reference
+                          of type Env is rejected.
                         properties:
                           name:
                             description: Name of the environment variable
@@ -11202,8 +11281,8 @@ spec:
                         - name
                         type: object
                       filesystem:
-                        description: FileSystem selects a file on the operator's file
-                          system
+                        description: FileSystem is deprecated and has no effect. A
+                          reference of type FS is rejected.
                         properties:
                           path:
                             description: Path on the filesystem to use to load information
@@ -11232,8 +11311,8 @@ spec:
                             type: string
                           namespace:
                             description: |-
-                              Namespace where the Secret is stored. Deprecated; non-empty values will be considered invalid
-                              unless namespace isolation is disabled in the controller.
+                              Namespace is deprecated and must be left empty. The operator reads a Secret
+                              only from the Stack's own namespace.
                             type: string
                         required:
                         - key
@@ -11242,11 +11321,18 @@ spec:
                       type:
                         description: |-
                           SelectorType is required and signifies the type of selector. Must be one of:
-                          Env, FS, Secret, Literal
+                          Secret, Literal. A gitAuth reference accepts Secret only.
+                        enum:
+                        - Secret
+                        - Literal
                         type: string
                     required:
                     - type
                     type: object
+                    x-kubernetes-validations:
+                    - message: A gitAuth reference supports type Secret only. Store
+                        the credential in a Kubernetes Secret and reference it.
+                      rule: self.type == 'Secret'
                   basicAuth:
                     description: |-
                       BasicAuth configures git authentication through basic auth —
@@ -11254,13 +11340,12 @@ spec:
                     properties:
                       password:
                         description: |-
-                          ResourceRef identifies a resource from which information can be loaded.
-                          Environment variables, files on the filesystem, Kubernetes Secrets and literal
-                          strings are currently supported.
+                          Password is the password for the account named by userName.
+                          The reference must name a Kubernetes Secret.
                         properties:
                           env:
-                            description: Env selects an environment variable set on
-                              the operator process
+                            description: Env is deprecated and has no effect. A reference
+                              of type Env is rejected.
                             properties:
                               name:
                                 description: Name of the environment variable
@@ -11269,8 +11354,8 @@ spec:
                             - name
                             type: object
                           filesystem:
-                            description: FileSystem selects a file on the operator's
-                              file system
+                            description: FileSystem is deprecated and has no effect.
+                              A reference of type FS is rejected.
                             properties:
                               path:
                                 description: Path on the filesystem to use to load
@@ -11299,8 +11384,8 @@ spec:
                                 type: string
                               namespace:
                                 description: |-
-                                  Namespace where the Secret is stored. Deprecated; non-empty values will be considered invalid
-                                  unless namespace isolation is disabled in the controller.
+                                  Namespace is deprecated and must be left empty. The operator reads a Secret
+                                  only from the Stack's own namespace.
                                 type: string
                             required:
                             - key
@@ -11309,20 +11394,27 @@ spec:
                           type:
                             description: |-
                               SelectorType is required and signifies the type of selector. Must be one of:
-                              Env, FS, Secret, Literal
+                              Secret, Literal. A gitAuth reference accepts Secret only.
+                            enum:
+                            - Secret
+                            - Literal
                             type: string
                         required:
                         - type
                         type: object
+                        x-kubernetes-validations:
+                        - message: A gitAuth reference supports type Secret only.
+                            Store the credential in a Kubernetes Secret and reference
+                            it.
+                          rule: self.type == 'Secret'
                       userName:
                         description: |-
-                          ResourceRef identifies a resource from which information can be loaded.
-                          Environment variables, files on the filesystem, Kubernetes Secrets and literal
-                          strings are currently supported.
+                          UserName is the account name that grants access to the repository.
+                          The reference must name a Kubernetes Secret.
                         properties:
                           env:
-                            description: Env selects an environment variable set on
-                              the operator process
+                            description: Env is deprecated and has no effect. A reference
+                              of type Env is rejected.
                             properties:
                               name:
                                 description: Name of the environment variable
@@ -11331,8 +11423,8 @@ spec:
                             - name
                             type: object
                           filesystem:
-                            description: FileSystem selects a file on the operator's
-                              file system
+                            description: FileSystem is deprecated and has no effect.
+                              A reference of type FS is rejected.
                             properties:
                               path:
                                 description: Path on the filesystem to use to load
@@ -11361,8 +11453,8 @@ spec:
                                 type: string
                               namespace:
                                 description: |-
-                                  Namespace where the Secret is stored. Deprecated; non-empty values will be considered invalid
-                                  unless namespace isolation is disabled in the controller.
+                                  Namespace is deprecated and must be left empty. The operator reads a Secret
+                                  only from the Stack's own namespace.
                                 type: string
                             required:
                             - key
@@ -11371,11 +11463,19 @@ spec:
                           type:
                             description: |-
                               SelectorType is required and signifies the type of selector. Must be one of:
-                              Env, FS, Secret, Literal
+                              Secret, Literal. A gitAuth reference accepts Secret only.
+                            enum:
+                            - Secret
+                            - Literal
                             type: string
                         required:
                         - type
                         type: object
+                        x-kubernetes-validations:
+                        - message: A gitAuth reference supports type Secret only.
+                            Store the credential in a Kubernetes Secret and reference
+                            it.
+                          rule: self.type == 'Secret'
                     required:
                     - password
                     - userName
@@ -11385,14 +11485,17 @@ spec:
                       GitHubAppAuth configures GitHub App-based authentication for git operations.
                       The operator exchanges the app credentials for a short-lived installation access token.
                       All three fields are required and must reference a Kubernetes Secret.
+                      The app must be installed on the repository and needs the "Contents: Read-only"
+                      repository permission.
                     properties:
                       appID:
-                        description: AppID is the numeric GitHub App ID, stored as
-                          a string in a Kubernetes Secret.
+                        description: |-
+                          AppID is the numeric GitHub App ID.
+                          The reference must name a Kubernetes Secret.
                         properties:
                           env:
-                            description: Env selects an environment variable set on
-                              the operator process
+                            description: Env is deprecated and has no effect. A reference
+                              of type Env is rejected.
                             properties:
                               name:
                                 description: Name of the environment variable
@@ -11401,8 +11504,8 @@ spec:
                             - name
                             type: object
                           filesystem:
-                            description: FileSystem selects a file on the operator's
-                              file system
+                            description: FileSystem is deprecated and has no effect.
+                              A reference of type FS is rejected.
                             properties:
                               path:
                                 description: Path on the filesystem to use to load
@@ -11431,8 +11534,8 @@ spec:
                                 type: string
                               namespace:
                                 description: |-
-                                  Namespace where the Secret is stored. Deprecated; non-empty values will be considered invalid
-                                  unless namespace isolation is disabled in the controller.
+                                  Namespace is deprecated and must be left empty. The operator reads a Secret
+                                  only from the Stack's own namespace.
                                 type: string
                             required:
                             - key
@@ -11441,18 +11544,27 @@ spec:
                           type:
                             description: |-
                               SelectorType is required and signifies the type of selector. Must be one of:
-                              Env, FS, Secret, Literal
+                              Secret, Literal. A gitAuth reference accepts Secret only.
+                            enum:
+                            - Secret
+                            - Literal
                             type: string
                         required:
                         - type
                         type: object
+                        x-kubernetes-validations:
+                        - message: A gitAuth reference supports type Secret only.
+                            Store the credential in a Kubernetes Secret and reference
+                            it.
+                          rule: self.type == 'Secret'
                       installationID:
-                        description: InstallationID is the numeric GitHub App installation
-                          ID, stored as a string in a Kubernetes Secret.
+                        description: |-
+                          InstallationID is the numeric GitHub App installation ID.
+                          The reference must name a Kubernetes Secret.
                         properties:
                           env:
-                            description: Env selects an environment variable set on
-                              the operator process
+                            description: Env is deprecated and has no effect. A reference
+                              of type Env is rejected.
                             properties:
                               name:
                                 description: Name of the environment variable
@@ -11461,8 +11573,8 @@ spec:
                             - name
                             type: object
                           filesystem:
-                            description: FileSystem selects a file on the operator's
-                              file system
+                            description: FileSystem is deprecated and has no effect.
+                              A reference of type FS is rejected.
                             properties:
                               path:
                                 description: Path on the filesystem to use to load
@@ -11491,8 +11603,8 @@ spec:
                                 type: string
                               namespace:
                                 description: |-
-                                  Namespace where the Secret is stored. Deprecated; non-empty values will be considered invalid
-                                  unless namespace isolation is disabled in the controller.
+                                  Namespace is deprecated and must be left empty. The operator reads a Secret
+                                  only from the Stack's own namespace.
                                 type: string
                             required:
                             - key
@@ -11501,18 +11613,27 @@ spec:
                           type:
                             description: |-
                               SelectorType is required and signifies the type of selector. Must be one of:
-                              Env, FS, Secret, Literal
+                              Secret, Literal. A gitAuth reference accepts Secret only.
+                            enum:
+                            - Secret
+                            - Literal
                             type: string
                         required:
                         - type
                         type: object
+                        x-kubernetes-validations:
+                        - message: A gitAuth reference supports type Secret only.
+                            Store the credential in a Kubernetes Secret and reference
+                            it.
+                          rule: self.type == 'Secret'
                       privateKey:
-                        description: PrivateKey is the PEM-encoded RSA private key
-                          of the GitHub App, stored in a Kubernetes Secret.
+                        description: |-
+                          PrivateKey is the PEM-encoded RSA private key of the GitHub App.
+                          The reference must name a Kubernetes Secret.
                         properties:
                           env:
-                            description: Env selects an environment variable set on
-                              the operator process
+                            description: Env is deprecated and has no effect. A reference
+                              of type Env is rejected.
                             properties:
                               name:
                                 description: Name of the environment variable
@@ -11521,8 +11642,8 @@ spec:
                             - name
                             type: object
                           filesystem:
-                            description: FileSystem selects a file on the operator's
-                              file system
+                            description: FileSystem is deprecated and has no effect.
+                              A reference of type FS is rejected.
                             properties:
                               path:
                                 description: Path on the filesystem to use to load
@@ -11551,8 +11672,8 @@ spec:
                                 type: string
                               namespace:
                                 description: |-
-                                  Namespace where the Secret is stored. Deprecated; non-empty values will be considered invalid
-                                  unless namespace isolation is disabled in the controller.
+                                  Namespace is deprecated and must be left empty. The operator reads a Secret
+                                  only from the Stack's own namespace.
                                 type: string
                             required:
                             - key
@@ -11561,11 +11682,19 @@ spec:
                           type:
                             description: |-
                               SelectorType is required and signifies the type of selector. Must be one of:
-                              Env, FS, Secret, Literal
+                              Secret, Literal. A gitAuth reference accepts Secret only.
+                            enum:
+                            - Secret
+                            - Literal
                             type: string
                         required:
                         - type
                         type: object
+                        x-kubernetes-validations:
+                        - message: A gitAuth reference supports type Secret only.
+                            Store the credential in a Kubernetes Secret and reference
+                            it.
+                          rule: self.type == 'Secret'
                     required:
                     - appID
                     - installationID
@@ -11578,13 +11707,12 @@ spec:
                     properties:
                       password:
                         description: |-
-                          ResourceRef identifies a resource from which information can be loaded.
-                          Environment variables, files on the filesystem, Kubernetes Secrets and literal
-                          strings are currently supported.
+                          Password unlocks the private key, when the key is encrypted.
+                          The reference must name a Kubernetes Secret.
                         properties:
                           env:
-                            description: Env selects an environment variable set on
-                              the operator process
+                            description: Env is deprecated and has no effect. A reference
+                              of type Env is rejected.
                             properties:
                               name:
                                 description: Name of the environment variable
@@ -11593,8 +11721,8 @@ spec:
                             - name
                             type: object
                           filesystem:
-                            description: FileSystem selects a file on the operator's
-                              file system
+                            description: FileSystem is deprecated and has no effect.
+                              A reference of type FS is rejected.
                             properties:
                               path:
                                 description: Path on the filesystem to use to load
@@ -11623,8 +11751,8 @@ spec:
                                 type: string
                               namespace:
                                 description: |-
-                                  Namespace where the Secret is stored. Deprecated; non-empty values will be considered invalid
-                                  unless namespace isolation is disabled in the controller.
+                                  Namespace is deprecated and must be left empty. The operator reads a Secret
+                                  only from the Stack's own namespace.
                                 type: string
                             required:
                             - key
@@ -11633,20 +11761,27 @@ spec:
                           type:
                             description: |-
                               SelectorType is required and signifies the type of selector. Must be one of:
-                              Env, FS, Secret, Literal
+                              Secret, Literal. A gitAuth reference accepts Secret only.
+                            enum:
+                            - Secret
+                            - Literal
                             type: string
                         required:
                         - type
                         type: object
+                        x-kubernetes-validations:
+                        - message: A gitAuth reference supports type Secret only.
+                            Store the credential in a Kubernetes Secret and reference
+                            it.
+                          rule: self.type == 'Secret'
                       sshPrivateKey:
                         description: |-
-                          ResourceRef identifies a resource from which information can be loaded.
-                          Environment variables, files on the filesystem, Kubernetes Secrets and literal
-                          strings are currently supported.
+                          SSHPrivateKey is the private key that grants access to the repository.
+                          The reference must name a Kubernetes Secret.
                         properties:
                           env:
-                            description: Env selects an environment variable set on
-                              the operator process
+                            description: Env is deprecated and has no effect. A reference
+                              of type Env is rejected.
                             properties:
                               name:
                                 description: Name of the environment variable
@@ -11655,8 +11790,8 @@ spec:
                             - name
                             type: object
                           filesystem:
-                            description: FileSystem selects a file on the operator's
-                              file system
+                            description: FileSystem is deprecated and has no effect.
+                              A reference of type FS is rejected.
                             properties:
                               path:
                                 description: Path on the filesystem to use to load
@@ -11685,8 +11820,8 @@ spec:
                                 type: string
                               namespace:
                                 description: |-
-                                  Namespace where the Secret is stored. Deprecated; non-empty values will be considered invalid
-                                  unless namespace isolation is disabled in the controller.
+                                  Namespace is deprecated and must be left empty. The operator reads a Secret
+                                  only from the Stack's own namespace.
                                 type: string
                             required:
                             - key
@@ -11695,11 +11830,19 @@ spec:
                           type:
                             description: |-
                               SelectorType is required and signifies the type of selector. Must be one of:
-                              Env, FS, Secret, Literal
+                              Secret, Literal. A gitAuth reference accepts Secret only.
+                            enum:
+                            - Secret
+                            - Literal
                             type: string
                         required:
                         - type
                         type: object
+                        x-kubernetes-validations:
+                        - message: A gitAuth reference supports type Secret only.
+                            Store the credential in a Kubernetes Secret and reference
+                            it.
+                          rule: self.type == 'Secret'
                     required:
                     - sshPrivateKey
                     type: object
@@ -11833,12 +11976,11 @@ spec:
                 additionalProperties:
                   description: |-
                     ResourceRef identifies a resource from which information can be loaded.
-                    Environment variables, files on the filesystem, Kubernetes Secrets and literal
-                    strings are currently supported.
+                    Kubernetes Secrets and literal strings are currently supported.
                   properties:
                     env:
-                      description: Env selects an environment variable set on the
-                        operator process
+                      description: Env is deprecated and has no effect. A reference
+                        of type Env is rejected.
                       properties:
                         name:
                           description: Name of the environment variable
@@ -11847,8 +11989,8 @@ spec:
                       - name
                       type: object
                     filesystem:
-                      description: FileSystem selects a file on the operator's file
-                        system
+                      description: FileSystem is deprecated and has no effect. A reference
+                        of type FS is rejected.
                       properties:
                         path:
                           description: Path on the filesystem to use to load information
@@ -11877,8 +12019,8 @@ spec:
                           type: string
                         namespace:
                           description: |-
-                            Namespace where the Secret is stored. Deprecated; non-empty values will be considered invalid
-                            unless namespace isolation is disabled in the controller.
+                            Namespace is deprecated and must be left empty. The operator reads a Secret
+                            only from the Stack's own namespace.
                           type: string
                       required:
                       - key
@@ -11887,7 +12029,10 @@ spec:
                     type:
                       description: |-
                         SelectorType is required and signifies the type of selector. Must be one of:
-                        Env, FS, Secret, Literal
+                        Secret, Literal. A gitAuth reference accepts Secret only.
+                      enum:
+                      - Secret
+                      - Literal
                       type: string
                   required:
                   - type
@@ -21290,8 +21435,13 @@ spec:
                             type: object
                         type: object
                       securityProfile:
-                        description: SecurityProfile declares the security profile
-                          of the workspace, either baseline or restricted.
+                        description: |-
+                          SecurityProfile declares the security profile of the workspace, either baseline or restricted.
+                          The empty string stays valid because the API server applies the default only to an absent field.
+                        enum:
+                        - ""
+                        - baseline
+                        - restricted
                         type: string
                       serviceAccountName:
                         type: string
@@ -21590,6 +21740,11 @@ spec:
                 type: string
               type:
                 description: Type of the update to perform.
+                enum:
+                - preview
+                - up
+                - destroy
+                - refresh
                 type: string
               workspaceName:
                 description: WorkspaceName is the workspace to update.
@@ -22135,7 +22290,9 @@ spec:
                       token:
                         description: |-
                           Token is a Git personal access token in replacement of
-                          your password.
+                          your password. The token only needs read access to the repository contents.
+                          On GitHub, a fine-grained token needs the "Contents: Read-only" repository
+                          permission, and a classic token needs the "repo" scope.
                         properties:
                           key:
                             description: The key of the secret to select from.  Must
@@ -30773,6 +30930,10 @@ spec:
                   the Restricted policy of the Pod Security Standards.
                   The baseline profile runs the pod as the root user and with a security context that conforms with
                   the Baseline policy of the Pod Security Standards.
+                enum:
+                - ""
+                - baseline
+                - restricted
                 type: string
               serviceAccountName:
                 default: default
@@ -31082,6 +31243,7 @@ rules:
   - ""
   resources:
   - configmaps
+  - serviceaccounts
   verbs:
   - get
   - list

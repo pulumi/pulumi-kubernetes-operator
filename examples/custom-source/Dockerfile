@@ -1,4 +1,4 @@
-FROM pulumi/pulumi:3.276.0-nonroot@sha256:a57f8754c304fd5f8dea12d87683f72399577378b6e0028c4480517d16cb9108
+FROM pulumi/pulumi:3.278.0-nonroot@sha256:6f68c6a94a1f9f42941c031366a9d3c6b790bd92362ae2bc693fa801c3dc98e8
 
 # Clone the git repository
 RUN git clone --depth 1 https://github.com/pulumi/examples.git /home/pulumi/examples

@@ -113,6 +113,10 @@ Advanced configurations:
 
 Detailed documentation on Stack Custom Resource is available [here](./docs/stacks.md).
 
+## Program Packages
+
+With [Program packages](./docs/program-packages.md) a Program can pull in a component from a Git repository, a registry package, or a local path.
+
 ## Prometheus Metrics Integration
 
 Details on metrics emitted by the Pulumi Kubernetes Operator as instructions on getting them to flow to Prometheus are available [here](./docs/metrics.md).

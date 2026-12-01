@@ -428,7 +428,9 @@ spec:
                       token:
                         description: |-
                           Token is a Git personal access token in replacement of
-                          your password.
+                          your password. The token only needs read access to the repository contents.
+                          On GitHub, a fine-grained token needs the "Contents: Read-only" repository
+                          permission, and a classic token needs the "repo" scope.
                         properties:
                           key:
                             description: The key of the secret to select from.  Must
@@ -9066,6 +9068,10 @@ spec:
                   the Restricted policy of the Pod Security Standards.
                   The baseline profile runs the pod as the root user and with a security context that conforms with
                   the Baseline policy of the Pod Security Standards.
+                enum:
+                - ""
+                - baseline
+                - restricted
                 type: string
               serviceAccountName:
                 default: default
