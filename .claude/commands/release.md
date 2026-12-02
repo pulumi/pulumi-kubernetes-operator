@@ -11,8 +11,8 @@ Prepare a new release of the pulumi-kubernetes-operator by:
    README, including the unprefixed forms — do not edit them by hand, or the sed will
    apply twice. Confirm with:
    - `grep -rn "<previous version without v>" README.md agent/version/version.go operator/version/version.go operator/Makefile deploy/` returns nothing
-   - `deploy/helm/pulumi-operator/Chart.yaml` has `version: "<x.y.z>"` and `appVersion: "v<x.y.z>"`
-   - the badge on line 3 of `deploy/helm/pulumi-operator/README.md` matches
+   - `deploy/helm/pulumi-operator/Chart.yaml` and `deploy/helm/pulumi-operator-crds/Chart.yaml` have `version: "<x.y.z>"` and `appVersion: "v<x.y.z>"`
+   - the badge on line 3 of `deploy/helm/pulumi-operator/README.md` and `deploy/helm/pulumi-operator-crds/README.md` matches
 5. Update CHANGELOG.md by moving unreleased items to a new release section. Keep the
    empty `## Unreleased` heading and insert `## <x.y.z> (YYYY-MM-DD)` below it, so the
    existing bullets fall under the dated section.

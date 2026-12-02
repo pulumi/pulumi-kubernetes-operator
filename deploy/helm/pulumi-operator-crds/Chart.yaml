@@ -1,0 +1,49 @@
+apiVersion: v2
+name: pulumi-kubernetes-operator-crds
+description: The CustomResourceDefinitions of the Pulumi Kubernetes Operator, as a chart of their own so that Helm upgrades them
+home: https://pulumi.com
+sources:
+  - https://github.com/pulumi/pulumi-kubernetes-operator
+
+icon: https://www.pulumi.com/logos/brand/avatar-on-white.svg
+
+type: application
+
+version: "2.10.1"
+appVersion: "v2.10.1"
+
+# Holds the CRD files, see templates/crds.yaml
+dependencies:
+  - name: crd-files
+    version: 0.0.0
+
+keywords:
+  - pulumi
+  - kubernetes
+  - operator
+  - crds
+
+maintainers:
+  - name: Bryce Lampe
+    email: bryce@pulumi.com
+  - name: dirien
+    email: engin@pulumi.com
+  - name: Eron Wright
+    email: eron@pulumi.com
+
+annotations:
+  artifacthub.io/prerelease: "false"
+  artifacthub.io/containsSecurityUpdates: "false"
+  artifacthub.io/changes: |
+    - New operator version
+  artifacthub.io/license: Apache-2.0
+  artifacthub.io/links: |
+    - name: website
+      url: https://pulumi.com
+  artifacthub.io/maintainers: |
+    - name: Bryce Lampe
+      email: bryce@pulumi.com
+    - name: dirien
+      email: engin@pulumi.com
+    - name: Eron Wright
+      email: eron@pulumi.com

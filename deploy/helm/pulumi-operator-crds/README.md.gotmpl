@@ -1,0 +1,47 @@
+# Pulumi Kubernetes Operator CRDs - Helm Chart
+
+{{ template "chart.badgesSection" . }}
+
+## Description 📜
+
+{{ template "chart.description" . }}
+
+Helm installs the CRDs in the `crds/` directory of the [operator chart](../pulumi-operator) once and never upgrades them. This chart ships the same CRDs as regular templates, so `helm upgrade` keeps them in sync with the operator. Install it in the same version as the operator chart, and install the operator chart with `--skip-crds`.
+
+The chart requires Helm 3.7 or later. On Helm 4, `--skip-crds` on the operator chart is required, not optional: without it Helm 4 re-applies the operator chart's `crds/` over the existing CRDs and removes this chart's labels and annotations from them.
+
+## Usage (via OCI Registry)
+
+```bash
+helm install --create-namespace -n pulumi-kubernetes-operator pulumi-kubernetes-operator-crds \
+    oci://ghcr.io/pulumi/helm-charts/pulumi-kubernetes-operator-crds --version {{ .Version }}
+helm install -n pulumi-kubernetes-operator pulumi-kubernetes-operator \
+    oci://ghcr.io/pulumi/helm-charts/pulumi-kubernetes-operator --version {{ .Version }} --skip-crds
+```
+
+To upgrade, upgrade this chart first, then the operator chart with `--skip-crds`.
+
+### Adopting existing CRDs
+
+On a cluster that already has the CRDs, installed by the operator chart or applied by hand, Helm refuses to install this chart because the CRDs belong to no release. Helm 3.17 and later adopt them with `--take-ownership`:
+
+```bash
+helm install -n pulumi-kubernetes-operator pulumi-kubernetes-operator-crds \
+    oci://ghcr.io/pulumi/helm-charts/pulumi-kubernetes-operator-crds --version {{ .Version }} --take-ownership
+```
+
+If the CRDs were applied server-side by another field manager, e.g. with `kubectl apply --server-side`, Helm 4 fails with a conflict with that manager, because it applies server-side as well. Add `--force-conflicts` to take the fields over. Helm 3 does not need it.
+
+### Uninstalling the Chart 🗑️
+
+With `crds.keep: true`, the default, `helm uninstall` leaves the CRDs in place. Deleting a CRD deletes every custom resource of its kind in the cluster, so delete the CRDs by hand only after all of those are gone.
+
+{{ template "chart.valuesSection" . }}
+
+## License ⚖️
+
+Apache License, Version 2.0
+
+{{ template "chart.sourcesSection" . }}
+
+{{ template "chart.maintainersSection" . }}

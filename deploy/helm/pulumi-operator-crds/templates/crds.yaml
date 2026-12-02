@@ -1,0 +1,23 @@
+{{- /* CRDs come from the subchart's files/: a subchart's files stay out of the release Secret (1 MiB limit) */}}
+{{- if not .Subcharts }}
+{{- fail "pulumi-kubernetes-operator-crds requires Helm 3.7 or later" }}
+{{- end }}
+{{- $files := (index .Subcharts "crd-files").Files }}
+{{- $labels := dict
+  "helm.sh/chart" (printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" | trunc 63 | trimSuffix "-")
+  "app.kubernetes.io/name" .Chart.Name
+  "app.kubernetes.io/instance" .Release.Name
+  "app.kubernetes.io/version" .Chart.AppVersion
+  "app.kubernetes.io/managed-by" .Release.Service
+}}
+{{- range $path, $_ := $files.Glob "files/*.yaml" }}
+{{- $crd := $files.Get $path | fromYaml }}
+{{- $_ := set $crd.metadata "labels" (merge (dict) $labels $.Values.crds.labels ($crd.metadata.labels | default dict)) }}
+{{- $annotations := merge (dict) $.Values.crds.annotations ($crd.metadata.annotations | default dict) }}
+{{- if $.Values.crds.keep }}
+{{- $_ := set $annotations "helm.sh/resource-policy" "keep" }}
+{{- end }}
+{{- $_ := set $crd.metadata "annotations" $annotations }}
+---
+{{ toYaml $crd }}
+{{- end }}

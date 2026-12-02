@@ -50,6 +50,8 @@ A Helm chart is provided in `deploy/helm/pulumi-operator` and is also published 
 helm install --create-namespace -n pulumi-kubernetes-operator pulumi-kubernetes-operator oci://ghcr.io/pulumi/helm-charts/pulumi-kubernetes-operator
 ```
 
+Helm never upgrades the CRDs that this chart installs. To have `helm upgrade` keep them in sync with the operator, install the CRDs from the [pulumi-kubernetes-operator-crds](./deploy/helm/pulumi-operator-crds) chart instead, and the operator chart with `--skip-crds`.
+
 ### Using Pulumi
 
 First, make sure you have installed Pulumi as described in ["Download & install Pulumi"](https://www.pulumi.com/docs/iac/download-install/).

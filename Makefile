@@ -36,6 +36,7 @@ generate-crds:
 	cd operator && $(MAKE) manifests
 	cp $(addprefix $(CRD_BASES), $(CRDS)) deploy/crds/
 	cp $(addprefix $(CRD_BASES), $(CRDS)) deploy/helm/pulumi-operator/crds/
+	cp $(addprefix $(CRD_BASES), $(CRDS)) deploy/helm/pulumi-operator-crds/charts/crd-files/files/
 
 .PHONY: generate-crdocs
 generate-crdocs: crdoc ## Generate API Reference documentation into 'docs/crds/'.
@@ -118,6 +119,10 @@ prep: ## Prepare the next release (use RELEASE=<next-tag>).
 	sed -i '' -e "s|$(CURRENT_RELEASE:v%=%)|$(RELEASE:v%=%)|g" deploy/helm/pulumi-operator/Chart.yaml
 	sed -i '' -e "s|$(CURRENT_RELEASE)|$(RELEASE)|g" deploy/helm/pulumi-operator/README.md
 	sed -i '' -e "s|$(CURRENT_RELEASE:v%=%)|$(RELEASE:v%=%)|g" deploy/helm/pulumi-operator/README.md
+	sed -i '' -e "s|$(CURRENT_RELEASE)|$(RELEASE)|g" deploy/helm/pulumi-operator-crds/Chart.yaml
+	sed -i '' -e "s|$(CURRENT_RELEASE:v%=%)|$(RELEASE:v%=%)|g" deploy/helm/pulumi-operator-crds/Chart.yaml
+	sed -i '' -e "s|$(CURRENT_RELEASE)|$(RELEASE)|g" deploy/helm/pulumi-operator-crds/README.md
+	sed -i '' -e "s|$(CURRENT_RELEASE:v%=%)|$(RELEASE:v%=%)|g" deploy/helm/pulumi-operator-crds/README.md
 
 .PHONY: version
 version:

@@ -18,6 +18,8 @@ The tooling is not comprehensive, so manually verify the following files have be
 - deploy/deploy-operator-yaml/Pulumi.yaml
 - deploy/helm/pulumi-operator/Chart.yaml
 - deploy/helm/pulumi-operator/README.md
+- deploy/helm/pulumi-operator-crds/Chart.yaml
+- deploy/helm/pulumi-operator-crds/README.md
 - deploy/quickstart/install.yaml
 - operator/Makefile
 - operator/config/manager/kustomization.yaml

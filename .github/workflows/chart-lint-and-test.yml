@@ -5,6 +5,8 @@ on:
       - deploy/helm/**
       - "!deploy/helm/pulumi-operator/README.md"
       - "!deploy/helm/pulumi-operator/README.md.gotmpl"
+      - "!deploy/helm/pulumi-operator-crds/README.md"
+      - "!deploy/helm/pulumi-operator-crds/README.md.gotmpl"
 
 env:
   VERSION: v0.0-${{ github.sha }}
@@ -23,7 +25,7 @@ jobs:
       - name: Set up Helm
         uses: azure/setup-helm@5119fcb9089d432beecbf79bb2c7915207344b78 # v3.5
         with:
-          version: v3.6.3
+          version: v3.22.1
 
       - name: Set up python
         uses: actions/setup-python@82c7e631bb3cdc910f68e0081d67478d79c6982d # v5.1.0
@@ -54,7 +56,7 @@ jobs:
           scan-type: "config"
           hide-progress: false
           format: "sarif"
-          scan-ref: "deploy/helm/pulumi-operator"
+          scan-ref: "deploy/helm"
           output: "trivy-results.sarif"
           limit-severities-for-sarif: true
           exit-code: "0"
@@ -84,7 +86,7 @@ jobs:
       - name: Run Artifact Hub lint
         run: |
           curl -s https://api.github.com/repos/artifacthub/hub/releases/latest | grep -E 'browser_download_url' | grep linux_amd64.tar.gz\" | grep -Eo 'https://[^\"]*' | xargs wget -O - | tar -xz
-          ./ah lint -p deploy/helm/pulumi-operator || exit 1
+          for chart in deploy/helm/*/; do ./ah lint -p "$chart" || exit 1; done
           rm -f ./ah
 
       - name: Run chart-testing (lint)
@@ -98,5 +100,21 @@ jobs:
         run: |
           kind load docker-image pulumi/pulumi-kubernetes-operator:${{ env.VERSION }}
 
+      # CRDs chart first, so the operator chart skips its existing crds/
+      - name: Run chart-testing (install CRDs)
+        run: ct install --config ./.github/configs/ct-lint-install.yaml --all=false --charts deploy/helm/pulumi-operator-crds
+
       - name: Run chart-testing (install)
-        run: ct install --config ./.github/configs/ct-lint-install.yaml  --helm-extra-set-args "--set=image.tag=${{ env.VERSION }}"
+        run: ct install --config ./.github/configs/ct-lint-install.yaml --all=false --charts deploy/helm/pulumi-operator --helm-extra-set-args "--set=image.tag=${{ env.VERSION }}"
+
+      # Release Secrets are capped at 1 MiB; 850 KiB leaves room to grow
+      - name: Check release sizes
+        run: |
+          set -o pipefail
+          for chart in deploy/helm/*/; do
+            name=$(basename "$chart")
+            helm install "$name" "$chart" -n "size-$name" --create-namespace --take-ownership --set image.tag=${{ env.VERSION }}
+            size=$(kubectl get secret -n "size-$name" "sh.helm.release.v1.$name.v1" -o jsonpath='{.data.release}' | base64 -d | wc -c)
+            echo "$name: $size bytes"
+            test "$size" -le 870400
+          done
