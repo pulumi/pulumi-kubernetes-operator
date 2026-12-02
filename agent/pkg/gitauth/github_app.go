@@ -24,11 +24,35 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"encoding/pem"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"time"
 )
+
+var gitHubAPIURL = "https://api.github.com"
+
+type transientError struct {
+	err error
+}
+
+func (e *transientError) Error() string {
+	return e.err.Error()
+}
+
+func (e *transientError) Unwrap() error {
+	return e.err
+}
+
+func IsTransient(err error) bool {
+	var transient *transientError
+	return errors.As(err, &transient)
+}
+
+func isTransientStatus(statusCode int) bool {
+	return statusCode >= http.StatusInternalServerError || statusCode == http.StatusTooManyRequests
+}
 
 // getGitHubAppInstallationToken exchanges GitHub App credentials for a short-lived installation access token.
 // appID and installationID are the string representations of the numeric GitHub App and installation IDs.
@@ -39,7 +63,7 @@ func GetGitHubAppInstallationToken(ctx context.Context, appID, installationID, p
 		return "", fmt.Errorf("creating GitHub App JWT: %w", err)
 	}
 
-	url := fmt.Sprintf("https://api.github.com/app/installations/%s/access_tokens", installationID)
+	url := fmt.Sprintf("%s/app/installations/%s/access_tokens", gitHubAPIURL, installationID)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, nil)
 	if err != nil {
 		return "", fmt.Errorf("creating GitHub API request: %w", err)
@@ -50,17 +74,21 @@ func GetGitHubAppInstallationToken(ctx context.Context, appID, installationID, p
 
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		return "", fmt.Errorf("calling GitHub API: %w", err)
+		return "", &transientError{err: fmt.Errorf("calling GitHub API: %w", err)}
 	}
 	defer resp.Body.Close()
 
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return "", fmt.Errorf("reading GitHub API response: %w", err)
+		return "", &transientError{err: fmt.Errorf("reading GitHub API response: %w", err)}
 	}
 
 	if resp.StatusCode != http.StatusCreated {
-		return "", fmt.Errorf("GitHub API returned status %d: %s", resp.StatusCode, string(body))
+		err := fmt.Errorf("GitHub API returned status %d: %s", resp.StatusCode, string(body))
+		if isTransientStatus(resp.StatusCode) {
+			return "", &transientError{err: err}
+		}
+		return "", err
 	}
 
 	var result struct {
