@@ -3,6 +3,7 @@ CHANGELOG
 
 ## Unreleased
 
+- Helm: grant the operator the TokenReview and SubjectAccessReview permissions its secure metrics endpoint needs, add a `metrics-reader` ClusterRole, and let the ServiceMonitor scrape over HTTPS with `serviceMonitor.scheme`, `tlsConfig` and `authorization`
 - A Stack reports why its workspace is not ready, including a missing service account [#1481](https://github.com/pulumi/pulumi-kubernetes-operator/pull/1481)
 - Remove `ValidateStack`, an unreachable validation helper that no caller invoked [#1473](https://github.com/pulumi/pulumi-kubernetes-operator/issues/1473)
 - Validate enum spec fields for the operator CRDs [#1479](https://github.com/pulumi/pulumi-kubernetes-operator/pull/1479)
