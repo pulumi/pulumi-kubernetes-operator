@@ -53,7 +53,7 @@ jobs:
       - name: Run Artifact Hub lint
         run: |
           curl -s https://api.github.com/repos/artifacthub/hub/releases/latest | grep -E 'browser_download_url' | grep linux_amd64.tar.gz\" | grep -Eo 'https://[^\"]*' | xargs wget -O - | tar -xz
-          ./ah lint -p deploy/helm/pulumi-operator || exit 1
+          for chart in deploy/helm/*/; do ./ah lint -p "$chart" || exit 1; done
           rm -f ./ah
 
       - name: Run chart-releaser

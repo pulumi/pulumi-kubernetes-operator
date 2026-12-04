@@ -90,7 +90,7 @@ make codegen
 # Generate CRDs only
 make generate-crds
 # This runs: cd operator && make manifests
-# Then copies CRDs to deploy/crds/ and deploy/helm/pulumi-operator/crds/
+# Then copies CRDs to deploy/crds/, deploy/helm/pulumi-operator/crds/ and deploy/helm/pulumi-operator-crds/charts/crd-files/files/
 
 # Generate CRD documentation
 make generate-crdocs
@@ -211,6 +211,7 @@ make prep RELEASE=v2.3.0
 # - deploy/quickstart/install.yaml
 # - deploy/deploy-operator-yaml/Pulumi.yaml
 # - deploy/helm/pulumi-operator/Chart.yaml
+# - deploy/helm/pulumi-operator-crds/Chart.yaml
 ```
 
 - Update the changelog by moving the unreleased items to a new section for the release.

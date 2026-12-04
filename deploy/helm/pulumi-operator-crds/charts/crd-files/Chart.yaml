@@ -1,0 +1,5 @@
+apiVersion: v2
+name: crd-files
+description: Holds the CRD files of pulumi-kubernetes-operator-crds. Not installed on its own
+type: application
+version: 0.0.0

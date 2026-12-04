@@ -51,6 +51,7 @@ A managed Kubernetes application that uses controllers to manage Pulumi workload
 - [CRD Manifests](./deploy/crds/)
 - [Quickstart Manifests](./deploy/quickstart/)
 - [Helm Chart](./deploy/helm/pulumi-operator/)
+- [CRD Helm Chart](./deploy/helm/pulumi-operator-crds/)
 - [Pulumi App](./deploy/deploy-operator-yaml/)
 
 ## Requirements

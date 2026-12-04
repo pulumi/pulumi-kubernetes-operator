@@ -29,6 +29,10 @@ helm uninstall -n pulumi-kubernetes-operator pulumi-kubernetes-operator
 
 The command removes all the Kubernetes components associated with the chart and deletes the release.
 
+### Upgrading the CRDs
+
+Helm installs the CRDs in `crds/` once and never upgrades them, so `helm upgrade` leaves them at the version of the first install. To have Helm upgrade them, install the [pulumi-kubernetes-operator-crds](../pulumi-operator-crds) chart in the same version and this chart with `--skip-crds`.
+
 {{ template "chart.valuesSection" . }}
 
 Specify each parameter using the `--set key=value[,key=value]` argument to `helm install`. For example,

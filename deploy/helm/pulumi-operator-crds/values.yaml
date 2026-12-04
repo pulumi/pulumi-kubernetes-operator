@@ -1,0 +1,7 @@
+crds:
+  # -- Keep the CRDs when the release is uninstalled. Deleting a CRD deletes every custom resource of its kind
+  keep: true
+  # -- Additional labels for the CRDs
+  labels: {}
+  # -- Additional annotations for the CRDs
+  annotations: {}

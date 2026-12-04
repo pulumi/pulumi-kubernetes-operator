@@ -3,6 +3,7 @@ CHANGELOG
 
 ## Unreleased
 
+- Add the `pulumi-kubernetes-operator-crds` Helm chart, which ships the CRDs as templates so that `helm upgrade` keeps them in sync with the operator. Install the operator chart with `--skip-crds` alongside it [#1501](https://github.com/pulumi/pulumi-kubernetes-operator/pull/1501)
 - A Stack reports why its workspace is not ready, including a missing service account [#1481](https://github.com/pulumi/pulumi-kubernetes-operator/pull/1481)
 - Remove `ValidateStack`, an unreachable validation helper that no caller invoked [#1473](https://github.com/pulumi/pulumi-kubernetes-operator/issues/1473)
 - Validate enum spec fields for the operator CRDs [#1479](https://github.com/pulumi/pulumi-kubernetes-operator/pull/1479)
