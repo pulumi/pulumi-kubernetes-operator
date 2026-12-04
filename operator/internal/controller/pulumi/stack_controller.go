@@ -31,6 +31,7 @@ import (
 
 	"github.com/go-logr/logr"
 	"github.com/operator-framework/operator-lib/handler"
+	"github.com/pulumi/pulumi-kubernetes-operator/v2/agent/pkg/gitauth"
 	autov1alpha1 "github.com/pulumi/pulumi-kubernetes-operator/v2/operator/api/auto/v1alpha1"
 	"github.com/pulumi/pulumi-kubernetes-operator/v2/operator/api/pulumi/shared"
 	pulumiv1 "github.com/pulumi/pulumi-kubernetes-operator/v2/operator/api/pulumi/v1"
@@ -763,6 +764,10 @@ func (r *StackReconciler) Reconcile(ctx context.Context, request ctrl.Request) (
 	case stack.GitSource != nil:
 		auth, err := sess.resolveGitAuth(ctx)
 		if err != nil {
+			if gitauth.IsTransient(err) {
+				instance.Status.MarkStalledCondition(pulumiv1.StalledSourceUnavailableReason, err.Error())
+				return reconcile.Result{RequeueAfter: sourceUnavailableRequeueWait}, saveStatus()
+			}
 			emitEvent(r.Recorder, instance, pulumiv1.StackConfigInvalidEvent(), err.Error())
 			instance.Status.MarkStalledCondition(pulumiv1.StalledSpecInvalidReason, err.Error())
 			return reconcile.Result{}, saveStatus()
