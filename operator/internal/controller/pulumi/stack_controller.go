@@ -772,7 +772,7 @@ func (r *StackReconciler) Reconcile(ctx context.Context, request ctrl.Request) (
 		auth, err := sess.resolveGitAuth(ctx)
 		if err != nil {
 			if gitauth.IsTransient(err) {
-				instance.Status.MarkStalledCondition(pulumiv1.StalledSourceUnavailableReason, err.Error())
+				instance.Status.MarkReconcilingCondition(pulumiv1.ReconcilingSourceUnavailableReason, err.Error())
 				return reconcile.Result{RequeueAfter: sourceUnavailableRequeueWait}, saveStatus()
 			}
 			emitEvent(r.Recorder, instance, pulumiv1.StackConfigInvalidEvent(), err.Error())

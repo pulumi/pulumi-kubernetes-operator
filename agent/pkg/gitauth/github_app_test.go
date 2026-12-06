@@ -64,18 +64,41 @@ func TestGetGitHubAppInstallationTokenStatusErrors(t *testing.T) {
 	privateKey := testPrivateKeyPEM(t)
 
 	for _, test := range []struct {
+		name      string
 		status    int
+		headers   map[string]string
 		transient bool
 	}{
-		{status: http.StatusInternalServerError, transient: true},
-		{status: http.StatusBadGateway, transient: true},
-		{status: http.StatusServiceUnavailable, transient: true},
-		{status: http.StatusTooManyRequests, transient: true},
-		{status: http.StatusUnauthorized, transient: false},
-		{status: http.StatusNotFound, transient: false},
+		{name: "InternalServerError", status: http.StatusInternalServerError, transient: true},
+		{name: "BadGateway", status: http.StatusBadGateway, transient: true},
+		{name: "ServiceUnavailable", status: http.StatusServiceUnavailable, transient: true},
+		{name: "TooManyRequests", status: http.StatusTooManyRequests, transient: true},
+		{
+			name:      "PrimaryRateLimit",
+			status:    http.StatusForbidden,
+			headers:   map[string]string{"X-RateLimit-Remaining": "0"},
+			transient: true,
+		},
+		{
+			name:      "SecondaryRateLimit",
+			status:    http.StatusForbidden,
+			headers:   map[string]string{"X-RateLimit-Remaining": "4999", "Retry-After": "60"},
+			transient: true,
+		},
+		{
+			name:      "Forbidden",
+			status:    http.StatusForbidden,
+			headers:   map[string]string{"X-RateLimit-Remaining": "4999"},
+			transient: false,
+		},
+		{name: "Unauthorized", status: http.StatusUnauthorized, transient: false},
+		{name: "NotFound", status: http.StatusNotFound, transient: false},
 	} {
-		t.Run(http.StatusText(test.status), func(t *testing.T) {
+		t.Run(test.name, func(t *testing.T) {
 			useGitHubAPI(t, func(w http.ResponseWriter, _ *http.Request) {
+				for key, value := range test.headers {
+					w.Header().Set(key, value)
+				}
 				w.WriteHeader(test.status)
 				_, _ = w.Write([]byte(`{"message":"failed"}`))
 			})

@@ -50,8 +50,15 @@ func IsTransient(err error) bool {
 	return errors.As(err, &transient)
 }
 
-func isTransientStatus(statusCode int) bool {
-	return statusCode >= http.StatusInternalServerError || statusCode == http.StatusTooManyRequests
+func isTransientResponse(resp *http.Response) bool {
+	switch {
+	case resp.StatusCode >= http.StatusInternalServerError, resp.StatusCode == http.StatusTooManyRequests:
+		return true
+	case resp.StatusCode == http.StatusForbidden:
+		return resp.Header.Get("X-RateLimit-Remaining") == "0" || resp.Header.Get("Retry-After") != ""
+	default:
+		return false
+	}
 }
 
 // getGitHubAppInstallationToken exchanges GitHub App credentials for a short-lived installation access token.
@@ -85,7 +92,7 @@ func GetGitHubAppInstallationToken(ctx context.Context, appID, installationID, p
 
 	if resp.StatusCode != http.StatusCreated {
 		err := fmt.Errorf("GitHub API returned status %d: %s", resp.StatusCode, string(body))
-		if isTransientStatus(resp.StatusCode) {
+		if isTransientResponse(resp) {
 			return "", &transientError{err: err}
 		}
 		return "", err
