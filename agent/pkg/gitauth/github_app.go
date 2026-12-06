@@ -28,13 +28,16 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
+	"strings"
 	"time"
 )
 
 var gitHubAPIURL = "https://api.github.com"
 
 type transientError struct {
-	err error
+	err        error
+	retryAfter time.Duration
 }
 
 func (e *transientError) Error() string {
@@ -50,15 +53,37 @@ func IsTransient(err error) bool {
 	return errors.As(err, &transient)
 }
 
-func isTransientResponse(resp *http.Response) bool {
-	switch {
-	case resp.StatusCode >= http.StatusInternalServerError, resp.StatusCode == http.StatusTooManyRequests:
+func RetryAfter(err error) time.Duration {
+	var transient *transientError
+	if errors.As(err, &transient) {
+		return transient.retryAfter
+	}
+	return 0
+}
+
+func isRateLimited(resp *http.Response, body []byte) bool {
+	switch resp.StatusCode {
+	case http.StatusTooManyRequests:
 		return true
-	case resp.StatusCode == http.StatusForbidden:
-		return resp.Header.Get("X-RateLimit-Remaining") == "0" || resp.Header.Get("Retry-After") != ""
+	case http.StatusForbidden:
+		return resp.Header.Get("X-RateLimit-Remaining") == "0" ||
+			resp.Header.Get("Retry-After") != "" ||
+			strings.Contains(strings.ToLower(string(body)), "secondary rate limit")
 	default:
 		return false
 	}
+}
+
+func rateLimitWait(header http.Header) time.Duration {
+	if seconds, err := strconv.Atoi(header.Get("Retry-After")); err == nil {
+		return max(time.Duration(seconds)*time.Second, 0)
+	}
+	if header.Get("X-RateLimit-Remaining") == "0" {
+		if reset, err := strconv.ParseInt(header.Get("X-RateLimit-Reset"), 10, 64); err == nil {
+			return max(time.Until(time.Unix(reset, 0)), 0)
+		}
+	}
+	return time.Minute
 }
 
 // getGitHubAppInstallationToken exchanges GitHub App credentials for a short-lived installation access token.
@@ -92,7 +117,10 @@ func GetGitHubAppInstallationToken(ctx context.Context, appID, installationID, p
 
 	if resp.StatusCode != http.StatusCreated {
 		err := fmt.Errorf("GitHub API returned status %d: %s", resp.StatusCode, string(body))
-		if isTransientResponse(resp) {
+		if isRateLimited(resp, body) {
+			return "", &transientError{err: err, retryAfter: rateLimitWait(resp.Header)}
+		}
+		if resp.StatusCode >= http.StatusInternalServerError {
 			return "", &transientError{err: err}
 		}
 		return "", err

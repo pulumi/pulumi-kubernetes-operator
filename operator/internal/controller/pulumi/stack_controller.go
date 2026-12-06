@@ -773,7 +773,7 @@ func (r *StackReconciler) Reconcile(ctx context.Context, request ctrl.Request) (
 		if err != nil {
 			if gitauth.IsTransient(err) {
 				instance.Status.MarkReconcilingCondition(pulumiv1.ReconcilingSourceUnavailableReason, err.Error())
-				return reconcile.Result{RequeueAfter: sourceUnavailableRequeueWait}, saveStatus()
+				return reconcile.Result{RequeueAfter: max(sourceUnavailableRequeueWait, gitauth.RetryAfter(err))}, saveStatus()
 			}
 			emitEvent(r.Recorder, instance, pulumiv1.StackConfigInvalidEvent(), err.Error())
 			instance.Status.MarkStalledCondition(pulumiv1.StalledSpecInvalidReason, err.Error())

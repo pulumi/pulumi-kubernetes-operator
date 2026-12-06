@@ -22,7 +22,9 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -62,53 +64,79 @@ func TestGetGitHubAppInstallationToken(t *testing.T) {
 
 func TestGetGitHubAppInstallationTokenStatusErrors(t *testing.T) {
 	privateKey := testPrivateKeyPEM(t)
+	reset := strconv.FormatInt(time.Now().Add(10*time.Minute).Unix(), 10)
 
 	for _, test := range []struct {
-		name      string
-		status    int
-		headers   map[string]string
-		transient bool
+		name       string
+		status     int
+		headers    map[string]string
+		message    string
+		transient  bool
+		retryAfter time.Duration
 	}{
 		{name: "InternalServerError", status: http.StatusInternalServerError, transient: true},
 		{name: "BadGateway", status: http.StatusBadGateway, transient: true},
 		{name: "ServiceUnavailable", status: http.StatusServiceUnavailable, transient: true},
-		{name: "TooManyRequests", status: http.StatusTooManyRequests, transient: true},
+		{name: "TooManyRequests", status: http.StatusTooManyRequests, transient: true, retryAfter: time.Minute},
 		{
-			name:      "PrimaryRateLimit",
-			status:    http.StatusForbidden,
-			headers:   map[string]string{"X-RateLimit-Remaining": "0"},
-			transient: true,
+			name:       "TooManyRequestsRetryAfter",
+			status:     http.StatusTooManyRequests,
+			headers:    map[string]string{"Retry-After": "120"},
+			transient:  true,
+			retryAfter: 2 * time.Minute,
 		},
 		{
-			name:      "SecondaryRateLimit",
-			status:    http.StatusForbidden,
-			headers:   map[string]string{"X-RateLimit-Remaining": "4999", "Retry-After": "60"},
-			transient: true,
+			name:       "PrimaryRateLimit",
+			status:     http.StatusForbidden,
+			headers:    map[string]string{"X-RateLimit-Remaining": "0", "X-RateLimit-Reset": reset},
+			transient:  true,
+			retryAfter: 10 * time.Minute,
 		},
 		{
-			name:      "Forbidden",
-			status:    http.StatusForbidden,
-			headers:   map[string]string{"X-RateLimit-Remaining": "4999"},
-			transient: false,
+			name:       "SecondaryRateLimitRetryAfter",
+			status:     http.StatusForbidden,
+			headers:    map[string]string{"X-RateLimit-Remaining": "4999", "Retry-After": "90"},
+			transient:  true,
+			retryAfter: 90 * time.Second,
 		},
-		{name: "Unauthorized", status: http.StatusUnauthorized, transient: false},
-		{name: "NotFound", status: http.StatusNotFound, transient: false},
+		{
+			name:       "SecondaryRateLimitMessage",
+			status:     http.StatusForbidden,
+			headers:    map[string]string{"X-RateLimit-Remaining": "4999"},
+			message:    "You have exceeded a secondary rate limit. Please wait a few minutes before you try again.",
+			transient:  true,
+			retryAfter: time.Minute,
+		},
+		{
+			name:    "Forbidden",
+			status:  http.StatusForbidden,
+			headers: map[string]string{"X-RateLimit-Remaining": "4999"},
+			message: "Resource not accessible by integration",
+		},
+		{name: "Unauthorized", status: http.StatusUnauthorized},
+		{name: "NotFound", status: http.StatusNotFound},
 	} {
 		t.Run(test.name, func(t *testing.T) {
+			message := test.message
+			if message == "" {
+				message = "failed"
+			}
+			body := fmt.Sprintf(`{"message":%q}`, message)
 			useGitHubAPI(t, func(w http.ResponseWriter, _ *http.Request) {
 				for key, value := range test.headers {
 					w.Header().Set(key, value)
 				}
 				w.WriteHeader(test.status)
-				_, _ = w.Write([]byte(`{"message":"failed"}`))
+				_, _ = w.Write([]byte(body))
 			})
 
 			_, err := GetGitHubAppInstallationToken(t.Context(), "1", "123", privateKey)
 			require.Error(t, err)
-			assert.Equal(t, fmt.Sprintf(`GitHub API returned status %d: {"message":"failed"}`, test.status), err.Error())
+			assert.Equal(t, fmt.Sprintf("GitHub API returned status %d: %s", test.status, body), err.Error())
 
 			wrapped := fmt.Errorf("getting GitHub App installation token: %w", err)
 			assert.Equal(t, test.transient, IsTransient(wrapped))
+			assert.InDelta(t, test.retryAfter.Seconds(), RetryAfter(wrapped).Seconds(), 2)
 		})
 	}
 }
@@ -121,6 +149,7 @@ func TestGetGitHubAppInstallationTokenUnreachable(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "calling GitHub API: ")
 	assert.True(t, IsTransient(err))
+	assert.Zero(t, RetryAfter(err))
 }
 
 func TestGetGitHubAppInstallationTokenSpecErrors(t *testing.T) {
