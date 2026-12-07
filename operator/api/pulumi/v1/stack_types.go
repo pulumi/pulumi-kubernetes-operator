@@ -94,6 +94,8 @@ const (
 	ReconcilingPreviewFailedReason = "PreviewFailed"
 	// Reconciling because a prerequisite was not satisfied
 	ReconcilingPrerequisiteNotSatisfiedReason = "PrerequisiteNotSatisfied"
+	// Reconciling because the source is temporarily unavailable, and has been requeued
+	ReconcilingSourceUnavailableReason = "SourceUnavailable"
 
 	// Stalled because the .spec can't be processed as it is
 	StalledSpecInvalidReason = "SpecInvalid"
