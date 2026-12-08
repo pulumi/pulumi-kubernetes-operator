@@ -14,4 +14,4 @@
 
 package version
 
-var Version string = "v2.10.1"
+var Version string = "v2.11.0"
