@@ -751,6 +751,18 @@ var _ = Describe("Stack Controller", func() {
 						By("emitting an event")
 						Expect(r.Recorder.(*record.FakeRecorder).Events).To(Receive(matchEvent(pulumiv1.WorkspaceDeleted)))
 					})
+
+					It("does not emit an event once the workspace is gone", func(ctx context.Context) {
+						events := r.Recorder.(*record.FakeRecorder).Events
+						_, err := reconcileF(ctx)
+						Expect(err).NotTo(HaveOccurred())
+						Expect(events).To(Receive(matchEvent(pulumiv1.WorkspaceDeleted)))
+
+						_, err = reconcileF(ctx)
+						Expect(err).NotTo(HaveOccurred())
+						ByMarkingAsReady()
+						Expect(events).To(BeEmpty())
+					})
 				})
 
 				It("reconciles", func(ctx context.Context) {

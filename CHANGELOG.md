@@ -3,6 +3,9 @@ CHANGELOG
 
 ## Unreleased
 
+### Fixes
+- A Stack with `workspaceReclaimPolicy: Delete` no longer emits a `WorkspaceDeleted` event on every reconcile once its workspace is already gone [#1519](https://github.com/pulumi/pulumi-kubernetes-operator/issues/1519)
+
 ## 2.11.0 (2026-12-8)
 
 ### New features
