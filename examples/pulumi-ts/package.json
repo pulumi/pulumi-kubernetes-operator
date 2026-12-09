@@ -6,7 +6,7 @@
         "typescript": "^5.0.0"
     },
     "dependencies": {
-        "@pulumi/kubernetes": "4.35.1",
+        "@pulumi/kubernetes": "4.35.2",
         "@pulumi/pulumi": "3.280.0",
         "@pulumi/pulumiservice": "1.10.1"
     }
