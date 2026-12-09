@@ -7,7 +7,7 @@
     },
     "dependencies": {
         "@pulumi/kubernetes": "4.35.1",
-        "@pulumi/pulumi": "3.279.0",
+        "@pulumi/pulumi": "3.280.0",
         "@pulumi/pulumiservice": "1.10.1"
     }
 }
