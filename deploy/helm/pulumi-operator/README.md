@@ -70,7 +70,10 @@ The command removes all the Kubernetes components associated with the chart and 
 | serviceAccount.create | bool | `true` | Create service account |
 | serviceAccount.name | string | `""` | Service account name to use, when empty will be set to created account if |
 | serviceAnnotations | object | `{}` | Service annotations |
+| serviceMonitor.authorization | object | `{}` | Scrape authorization; the token's identity needs the `<fullname>-metrics-reader` ClusterRole. |
 | serviceMonitor.enabled | bool | `false` | When set true then use a ServiceMonitor to configure scraping |
+| serviceMonitor.scheme | string | `""` | Scrape scheme; empty follows `controller.metricsSecure`. |
+| serviceMonitor.tlsConfig | object | `{}` | Scrape TLS config; the secure endpoint's default certificate is self-signed. |
 | terminationGracePeriodSeconds | int | `300` | Specifies termination grace period, default: `300` |
 | tolerations | list | `[]` | Toleration labels for pod assignment |
 
