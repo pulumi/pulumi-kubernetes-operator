@@ -24,6 +24,8 @@ import (
 	"github.com/pulumi/pulumi-kubernetes-operator/v2/operator/internal/controller/pulumi"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -500,8 +502,19 @@ func loadImageToKindClusterWithName(name string) error {
 	if v, ok := os.LookupEnv("KIND_CLUSTER"); ok {
 		cluster = v
 	}
-	kindOptions := []string{"load", "docker-image", name, "--name", cluster}
-	cmd := exec.Command("kind", kindOptions...)
+	// With Docker's containerd image store, `kind load docker-image` exports the full
+	// multi-platform index while only the host platform is present, and the import fails.
+	dir, err := os.MkdirTemp("", "kind-load-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(dir)
+	archive := filepath.Join(dir, "image.tar")
+	cmd := exec.Command("docker", "save", "--platform", "linux/"+runtime.GOARCH, "-o", archive, name)
+	if err := run(cmd); err != nil {
+		return err
+	}
+	cmd = exec.Command("kind", "load", "image-archive", archive, "--name", cluster)
 	return run(cmd)
 }
 
