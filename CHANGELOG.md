@@ -3,6 +3,9 @@ CHANGELOG
 
 ## Unreleased
 
+### Fixes
+- Fix the e2e image load into kind on runners with Docker's containerd image store [#1528](https://github.com/pulumi/pulumi-kubernetes-operator/pull/1528)
+
 ## 2.11.0 (2026-12-8)
 
 ### New features
