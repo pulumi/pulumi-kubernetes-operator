@@ -502,8 +502,8 @@ func loadImageToKindClusterWithName(name string) error {
 	if v, ok := os.LookupEnv("KIND_CLUSTER"); ok {
 		cluster = v
 	}
-	// With Docker's containerd image store, `kind load docker-image` exports the full
-	// multi-platform index while only the host platform is present, and the import fails.
+	// Save image archive to load the correct image for GH Runners on Ubuntu 26.04.
+	// Workaround for https://github.com/kubernetes-sigs/kind/issues/3795.
 	dir, err := os.MkdirTemp("", "kind-load-")
 	if err != nil {
 		return err

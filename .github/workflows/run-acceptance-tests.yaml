@@ -159,6 +159,10 @@ jobs:
         with:
           cluster_name: kind
           node_image: kindest/node:v1.31.0
+      - name: Show Docker info
+        run: |
+          docker version
+          docker info
       - name: Check out code
         uses: actions/checkout@v4
         with:
