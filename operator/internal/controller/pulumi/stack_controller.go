@@ -31,12 +31,14 @@ import (
 
 	"github.com/go-logr/logr"
 	"github.com/operator-framework/operator-lib/handler"
+	"github.com/pulumi/pulumi-kubernetes-operator/v2/agent/pkg/gitauth"
 	autov1alpha1 "github.com/pulumi/pulumi-kubernetes-operator/v2/operator/api/auto/v1alpha1"
 	"github.com/pulumi/pulumi-kubernetes-operator/v2/operator/api/pulumi/shared"
 	pulumiv1 "github.com/pulumi/pulumi-kubernetes-operator/v2/operator/api/pulumi/v1"
 	updateapply "github.com/pulumi/pulumi-kubernetes-operator/v2/operator/internal/apply/auto/v1alpha1"
 	stackapply "github.com/pulumi/pulumi-kubernetes-operator/v2/operator/internal/apply/pulumi/v1"
 	auto "github.com/pulumi/pulumi-kubernetes-operator/v2/operator/internal/controller/auto"
+	"github.com/pulumi/pulumi-kubernetes-operator/v2/operator/pkg/pathfilter"
 	corev1 "k8s.io/api/core/v1"
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -644,6 +646,9 @@ func (r *StackReconciler) Reconcile(ctx context.Context, request ctrl.Request) (
 		if instance.Status.ProjectInfo != nil {
 			statusApply = statusApply.WithProjectInfo(*instance.Status.ProjectInfo)
 		}
+		if instance.Status.LastPathsEvaluatedCommit != "" {
+			statusApply = statusApply.WithLastPathsEvaluatedCommit(instance.Status.LastPathsEvaluatedCommit)
+		}
 		patch := stackapply.Stack(instance.Name, instance.Namespace).WithStatus(statusApply)
 		oldRevision := instance.ResourceVersion
 		if err := r.Status().Patch(ctx, instance, &applyConfiguration{config: patch},
@@ -747,6 +752,9 @@ func (r *StackReconciler) Reconcile(ctx context.Context, request ctrl.Request) (
 	// it's the actual commit, or some analogue.
 	var currentCommit string
 
+	// Set when currentCommit changes no path defined by .spec.paths.
+	var filteredOut bool
+
 	// Step 1. Resolve the source and perform some preliminary workspace setup (but without actually
 	// creating the workspace yet, since it may or may not be needed).
 
@@ -763,6 +771,10 @@ func (r *StackReconciler) Reconcile(ctx context.Context, request ctrl.Request) (
 	case stack.GitSource != nil:
 		auth, err := sess.resolveGitAuth(ctx)
 		if err != nil {
+			if gitauth.IsTransient(err) {
+				instance.Status.MarkReconcilingCondition(pulumiv1.ReconcilingSourceUnavailableReason, err.Error())
+				return reconcile.Result{RequeueAfter: max(sourceUnavailableRequeueWait, gitauth.RetryAfter(err))}, saveStatus()
+			}
 			emitEvent(r.Recorder, instance, pulumiv1.StackConfigInvalidEvent(), err.Error())
 			instance.Status.MarkStalledCondition(pulumiv1.StalledSpecInvalidReason, err.Error())
 			return reconcile.Result{}, saveStatus()
@@ -779,6 +791,19 @@ func (r *StackReconciler) Reconcile(ctx context.Context, request ctrl.Request) (
 		if err != nil {
 			instance.Status.MarkStalledCondition(pulumiv1.StalledSourceUnavailableReason, err.Error())
 			return reconcile.Result{RequeueAfter: sourceUnavailableRequeueWait}, saveStatus()
+		}
+
+		if len(stack.Paths) > 0 {
+			switch {
+			case instance.Status.LastPathsEvaluatedCommit == currentCommit:
+				// Already decided about this commit on an earlier pass.
+				filteredOut = true
+			case !pathsRequireUpdate(ctx, log, gs, instance, currentCommit):
+				filteredOut = true
+				instance.Status.LastPathsEvaluatedCommit = currentCommit
+				emitEvent(r.Recorder, instance, pulumiv1.StackCommitSkippedEvent(),
+					"Commit %q changes no path defined by .spec.paths", currentCommit)
+			}
 		}
 
 		err = sess.setupWorkspaceFromGitSource(ctx, currentCommit)
@@ -882,11 +907,11 @@ func (r *StackReconciler) Reconcile(ctx context.Context, request ctrl.Request) (
 	sess.SetSecretEnvs(ctx, stack.SecretEnvs, request.Namespace)
 
 	// Step 2: Evaluate whether an update is needed. If not, we transition to Ready.
-	synced, updateMessage := isSynced(log, r.Recorder, instance, currentCommit)
+	synced, updateMessage := isSynced(log, r.Recorder, instance, currentCommit, filteredOut)
 	if synced {
 		// We don't mark the stack as ready if its update failed so downstream
 		// Stack dependencies aren't triggered.
-		markStackResult(&instance.Status)
+		markStackResult(&instance.Status, maxUpdateFailures(instance))
 
 		if isStackMarkedToBeDeleted {
 			// Only finalize if the destroy succeeded; a failed destroy must retain the
@@ -915,7 +940,7 @@ func (r *StackReconciler) Reconcile(ctx context.Context, request ctrl.Request) (
 		// limit is reached.
 		if instance.Status.LastUpdate.State == shared.FailedStackStateMessage {
 			updateFailed = true
-			if instance.Status.LastUpdate.Failures < maxUpdateFailures {
+			if instance.Status.LastUpdate.Failures < maxUpdateFailures(instance) {
 				requeueAfter = max(1*time.Second, time.Until(instance.Status.LastUpdate.LastResyncTime.Add(cooldown(instance))))
 			}
 		}
@@ -1180,17 +1205,22 @@ func (r *StackReconciler) Reconcile(ctx context.Context, request ctrl.Request) (
 	return reconcile.Result{}, nil
 }
 
-// maxUpdateFailures bounds how many times a failing update is retried before the
-// operator gives up. Below the limit a failure is treated as transient: the Stack stays
-// Reconciling and retries with backoff.
-//
-// TODO: promote to a spec field.
-const maxUpdateFailures = 3
+const defaultMaxUpdateFailures int64 = 3
+
+// maxUpdateFailures resolves how many times a failing update is retried before
+// the operator gives up. Below the limit a failure is treated as transient: the
+// Stack stays Reconciling and retries with backoff.
+func maxUpdateFailures(stack *pulumiv1.Stack) int64 {
+	if stack.Spec.MaxUpdateFailures != nil {
+		return *stack.Spec.MaxUpdateFailures
+	}
+	return defaultMaxUpdateFailures
+}
 
 // markStackResult sets the ready-protocol condition from the outcome of the last update.
 // A failed preview is reported distinctly from a failed up/refresh/destroy so consumers
 // (e.g. ArgoCD health checks) can tell a bad proposed change apart from a failed live update.
-func markStackResult(status *pulumiv1.StackStatus) {
+func markStackResult(status *pulumiv1.StackStatus, maxFailures int64) {
 	last := status.LastUpdate
 	if last.State == shared.SucceededStackStateMessage {
 		status.MarkReadyCondition()
@@ -1198,7 +1228,7 @@ func markStackResult(status *pulumiv1.StackStatus) {
 	}
 	// The update failed. Once the retry limit is reached we stop retrying, so this
 	// Stalled takes precedence over the per-type reasons below regardless of update type.
-	if last.Failures >= maxUpdateFailures {
+	if last.Failures >= maxFailures {
 		status.MarkStalledCondition(pulumiv1.StalledUpdateFailedReason,
 			fmt.Sprintf("%s failed %d times; not retrying until the spec or source changes", last.Type, last.Failures))
 		return
@@ -1279,6 +1309,8 @@ func (r *StackReconciler) markStackSucceeded(ctx context.Context, instance *pulu
 		Failures:             0,
 	}
 
+	instance.Status.LastPathsEvaluatedCommit = current.Commit
+
 	applyProjectInfoToStack(instance, update)
 
 	emitEvent(r.Recorder, instance, pulumiv1.StackUpdateSuccessfulEvent(), "Successfully updated stack")
@@ -1319,12 +1351,64 @@ func newStackReconcilerSession(
 	}
 }
 
+// pathsRequireUpdate reports whether currentCommit changes a path defined by `.spec.paths`.
+func pathsRequireUpdate(
+	ctx context.Context,
+	log logr.Logger,
+	source Source,
+	stack *pulumiv1.Stack,
+	currentCommit string,
+) bool {
+	since := stack.Status.LastPathsEvaluatedCommit
+	if since == "" {
+		// Nothing to diff against yet; the first commit after paths is configured always runs.
+		return true
+	}
+
+	filters, allExcludes, err := pathfilter.Compile(stack.Spec.Paths)
+	if err != nil {
+		log.Error(err, "Invalid .spec.paths; treating the commit as a change")
+		return true
+	}
+
+	change, err := source.LatestChange(ctx)
+	if err != nil {
+		log.Error(err, "Cannot determine the changed paths; treating the commit as a change")
+		return true
+	}
+	if change.Commit != currentCommit {
+		log.V(1).Info("Branch moved while reconciling; treating the commit as a change",
+			"resolved", currentCommit, "fetched", change.Commit)
+		return true
+	}
+	if change.Parent != since {
+		log.V(1).Info("Last evaluated commit is not this commit's parent; treating the commit as a change",
+			"lastEvaluated", since, "parent", change.Parent)
+		return true
+	}
+
+	for _, path := range change.Paths {
+		if pathfilter.Matches(filters, allExcludes, path) {
+			return true
+		}
+	}
+	log.V(1).Info("Commit changes no path defined by .spec.paths",
+		"commit", currentCommit, "changedPathCount", len(change.Paths))
+	return false
+}
+
 // isSynced determines whether the stack is in sync with respect to the
 // specification. i.e. the current spec generation has been applied, the update
 // was successful, the latest commit has been applied, and (if resync is
 // enabled) has been resynced recently.
 // Returns true if synced, and a message describing the reason for the update if not synced.
-func isSynced(log logr.Logger, recorder record.EventRecorder, stack *pulumiv1.Stack, currentCommit string) (bool, string) {
+func isSynced(
+	log logr.Logger,
+	recorder record.EventRecorder,
+	stack *pulumiv1.Stack,
+	currentCommit string,
+	filteredOut bool,
+) (bool, string) {
 	if stack.Status.LastUpdate == nil {
 		log.V(1).Info("Not synced: no last update")
 		msg := "Initial stack update"
@@ -1359,7 +1443,7 @@ func isSynced(log logr.Logger, recorder record.EventRecorder, stack *pulumiv1.St
 			emitEvent(recorder, stack, pulumiv1.StackUpdateDetectedEvent(), msg)
 			return false, msg
 		}
-		if stack.Status.LastUpdate.LastSuccessfulCommit != currentCommit {
+		if stack.Status.LastUpdate.LastSuccessfulCommit != currentCommit && !filteredOut {
 			log.V(1).Info("Not synced: new commit", "current", currentCommit, "last", stack.Status.LastUpdate.LastSuccessfulCommit)
 			msg := fmt.Sprintf("New commit detected: %q", currentCommit)
 			emitEvent(recorder, stack, pulumiv1.StackUpdateDetectedEvent(), msg)
@@ -1385,7 +1469,7 @@ func isSynced(log logr.Logger, recorder record.EventRecorder, stack *pulumiv1.St
 			emitEvent(recorder, stack, pulumiv1.StackUpdateDetectedEvent(), msg)
 			return false, msg
 		}
-		if stack.Status.LastUpdate.Failures >= maxUpdateFailures {
+		if stack.Status.LastUpdate.Failures >= maxUpdateFailures(stack) {
 			// Retry limit reached with unchanged inputs; stop retrying.
 			log.V(1).Info("Synced: update retry limit reached; not retrying until inputs change",
 				"failures", stack.Status.LastUpdate.Failures)

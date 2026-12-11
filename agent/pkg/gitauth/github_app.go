@@ -24,11 +24,67 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"encoding/pem"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
+	"strings"
 	"time"
 )
+
+var gitHubAPIURL = "https://api.github.com"
+
+type transientError struct {
+	err        error
+	retryAfter time.Duration
+}
+
+func (e *transientError) Error() string {
+	return e.err.Error()
+}
+
+func (e *transientError) Unwrap() error {
+	return e.err
+}
+
+func IsTransient(err error) bool {
+	var transient *transientError
+	return errors.As(err, &transient)
+}
+
+func RetryAfter(err error) time.Duration {
+	var transient *transientError
+	if errors.As(err, &transient) {
+		return transient.retryAfter
+	}
+	return 0
+}
+
+func isRateLimited(resp *http.Response, body []byte) bool {
+	switch resp.StatusCode {
+	case http.StatusTooManyRequests:
+		return true
+	case http.StatusForbidden:
+		return resp.Header.Get("X-RateLimit-Remaining") == "0" ||
+			resp.Header.Get("Retry-After") != "" ||
+			strings.Contains(strings.ToLower(string(body)), "secondary rate limit")
+	default:
+		return false
+	}
+}
+
+func rateLimitWait(header http.Header) time.Duration {
+	if seconds, err := strconv.Atoi(header.Get("Retry-After")); err == nil {
+		return max(time.Duration(seconds)*time.Second, 0)
+	}
+	if header.Get("X-RateLimit-Remaining") == "0" {
+		if reset, err := strconv.ParseInt(header.Get("X-RateLimit-Reset"), 10, 64); err == nil {
+			return max(time.Until(time.Unix(reset, 0)), 0)
+		}
+	}
+	return time.Minute
+}
 
 // getGitHubAppInstallationToken exchanges GitHub App credentials for a short-lived installation access token.
 // appID and installationID are the string representations of the numeric GitHub App and installation IDs.
@@ -39,7 +95,7 @@ func GetGitHubAppInstallationToken(ctx context.Context, appID, installationID, p
 		return "", fmt.Errorf("creating GitHub App JWT: %w", err)
 	}
 
-	url := fmt.Sprintf("https://api.github.com/app/installations/%s/access_tokens", installationID)
+	url := fmt.Sprintf("%s/app/installations/%s/access_tokens", gitHubAPIURL, installationID)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, nil)
 	if err != nil {
 		return "", fmt.Errorf("creating GitHub API request: %w", err)
@@ -50,17 +106,24 @@ func GetGitHubAppInstallationToken(ctx context.Context, appID, installationID, p
 
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		return "", fmt.Errorf("calling GitHub API: %w", err)
+		return "", &transientError{err: fmt.Errorf("calling GitHub API: %w", err)}
 	}
 	defer resp.Body.Close()
 
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return "", fmt.Errorf("reading GitHub API response: %w", err)
+		return "", &transientError{err: fmt.Errorf("reading GitHub API response: %w", err)}
 	}
 
 	if resp.StatusCode != http.StatusCreated {
-		return "", fmt.Errorf("GitHub API returned status %d: %s", resp.StatusCode, string(body))
+		err := fmt.Errorf("GitHub API returned status %d: %s", resp.StatusCode, string(body))
+		if isRateLimited(resp, body) {
+			return "", &transientError{err: err, retryAfter: rateLimitWait(resp.Header)}
+		}
+		if resp.StatusCode >= http.StatusInternalServerError {
+			return "", &transientError{err: err}
+		}
+		return "", err
 	}
 
 	var result struct {

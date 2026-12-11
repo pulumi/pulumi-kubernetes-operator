@@ -3,15 +3,25 @@ CHANGELOG
 
 ## Unreleased
 
-- A Stack reports why its workspace is not ready, including a missing service account [#1481](https://github.com/pulumi/pulumi-kubernetes-operator/pull/1481)
-- Remove `ValidateStack`, an unreachable validation helper that no caller invoked [#1473](https://github.com/pulumi/pulumi-kubernetes-operator/issues/1473)
-- Validate enum spec fields for the operator CRDs [#1479](https://github.com/pulumi/pulumi-kubernetes-operator/pull/1479)
-- A resource reference `type` accepts `Secret` and `Literal` only, and a `gitAuth` reference accepts `Secret` only [#1479](https://github.com/pulumi/pulumi-kubernetes-operator/pull/1479)
-- Document the minimum GitHub permissions that a `gitAuth` personal access token or GitHub App needs, and list GitHub App in the `gitAuth` field description [#1471](https://github.com/pulumi/pulumi-kubernetes-operator/issues/1471)
-- Correct the description of the deprecated `namespace` field on a Secret reference [#1473](https://github.com/pulumi/pulumi-kubernetes-operator/issues/1473)
-- Fix a Stack that silently stops reconciling when `status.currentUpdate` names an Update that no longer exists, or one that finished without the Stack recording its result. Updates left stuck in `Terminating` are released in the same pass, including those finalized by an operator older than v2.4.1 [#1292](https://github.com/pulumi/pulumi-kubernetes-operator/issues/1292)
 - Fix dead Operator SDK links in the build guide [#1426](https://github.com/pulumi/pulumi-kubernetes-operator/pull/1426)
+
+## 2.11.0 (2026-12-8)
+
+### New features
+- A Stack git source accepts `spec.paths`, a list of globs that restricts which commits start an update. In a monorepo this keeps a commit to one directory from updating every Stack [#1403](https://github.com/pulumi/pulumi-kubernetes-operator/issues/1403)
+- Add `maxUpdateFailures` to Stack spec to configure the number of failed updates retried before a Stack is marked `Stalled` [#1322](https://github.com/pulumi/pulumi-kubernetes-operator/pull/1322)
+
+### Documentation
+- Document the minimum GitHub permissions that a `gitAuth` personal access token or GitHub App needs, and list GitHub App in the `gitAuth` field description [#1471](https://github.com/pulumi/pulumi-kubernetes-operator/issues/1471)
 - Document the accepted `spec.program.packages` value shapes in the Program API reference, and move the package walkthrough to `docs/program-packages.md` [#1449](https://github.com/pulumi/pulumi-kubernetes-operator/pull/1449)
+- Correct the description of the deprecated `namespace` field on a Secret reference [#1473](https://github.com/pulumi/pulumi-kubernetes-operator/issues/1473)
+
+### Fixes
+- Fix a Stack that silently stops reconciling when `status.currentUpdate` names an Update that no longer exists, or one that finished without the Stack recording its result. Updates left stuck in `Terminating` are released in the same pass. [#1292](https://github.com/pulumi/pulumi-kubernetes-operator/issues/1292)
+- A Stack using `gitAuth.githubApp` is marked `Reconciling` with reason `SourceUnavailable` and retried when GitHub's API fails, times out or rate limits the installation token request. [#1499](https://github.com/pulumi/pulumi-kubernetes-operator/issues/1499)
+- A Stack reports why its workspace is not ready, including a missing service account [#1481](https://github.com/pulumi/pulumi-kubernetes-operator/pull/1481)
+- Validate enum spec fields for the operator CRDs [#1479](https://github.com/pulumi/pulumi-kubernetes-operator/pull/1479). The API server now rejects values outside the documented set.
+- Update the operator base image to `gcr.io/distroless/static-debian13:debug-nonroot`
 
 ## 2.10.1
 
