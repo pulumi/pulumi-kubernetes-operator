@@ -19,7 +19,13 @@ import (
 	"crypto/rand"
 	"encoding/pem"
 	"testing"
+	"time"
 
+	git "github.com/go-git/go-git/v6"
+	"github.com/go-git/go-git/v6/config"
+	"github.com/go-git/go-git/v6/plumbing"
+	"github.com/go-git/go-git/v6/plumbing/object"
+	"github.com/go-git/go-git/v6/storage/memory"
 	cryptossh "golang.org/x/crypto/ssh"
 
 	"github.com/pulumi/pulumi-kubernetes-operator/v2/operator/api/pulumi/shared"
@@ -262,4 +268,101 @@ func TestLatestChange(t *testing.T) {
 	assert.Equal(t, tip, change.Commit)
 	assert.Equal(t, parent, change.Parent)
 	assert.ElementsMatch(t, []string{"vendor/foo.go"}, change.Paths)
+}
+
+func TestResolveRef(t *testing.T) {
+	t.Parallel()
+
+	const (
+		branchCommit = "1111111111111111111111111111111111111111"
+		tagCommit    = "2222222222222222222222222222222222222222"
+	)
+	branch := plumbing.NewHashReference(plumbing.NewBranchReferenceName("production"), plumbing.NewHash(branchCommit))
+	tag := plumbing.NewHashReference(plumbing.NewTagReferenceName("production"), plumbing.NewHash(tagCommit))
+
+	orderings := map[string][]*plumbing.Reference{
+		"branch first": {branch, tag},
+		"tag first":    {tag, branch},
+	}
+	for name, refs := range orderings {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			got, err := resolveRef(refs, "production")
+			require.NoError(t, err)
+			assert.Equal(t, branchCommit, got)
+
+			got, err = resolveRef(refs, "refs/heads/production")
+			require.NoError(t, err)
+			assert.Equal(t, branchCommit, got)
+
+			got, err = resolveRef(refs, "refs/tags/production")
+			require.NoError(t, err)
+			assert.Equal(t, tagCommit, got)
+		})
+	}
+
+	t.Run("tag only", func(t *testing.T) {
+		t.Parallel()
+		_, err := resolveRef([]*plumbing.Reference{tag}, "production")
+		assert.ErrorContains(t, err, `no commits found for ref "production"`)
+	})
+}
+
+// TestCurrentCommitBranchAndTagWithSameName lists refs from a real repository with a branch and
+// a lightweight tag that share a name but point at different commits.
+func TestCurrentCommitBranchAndTagWithSameName(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	repo, err := git.PlainInit(dir, false)
+	require.NoError(t, err)
+	wt, err := repo.Worktree()
+	require.NoError(t, err)
+
+	sig := &object.Signature{Name: "test", Email: "test@example.com", When: time.Unix(0, 0)}
+	commit := func(msg string) plumbing.Hash {
+		h, err := wt.Commit(msg, &git.CommitOptions{AllowEmptyCommits: true, Author: sig, Committer: sig})
+		require.NoError(t, err)
+		return h
+	}
+
+	tagCommit := commit("tagged")
+	_, err = repo.CreateTag("production", tagCommit, nil)
+	require.NoError(t, err)
+	branchCommit := commit("branch tip")
+	require.NoError(t, repo.Storer.SetReference(
+		plumbing.NewHashReference(plumbing.NewBranchReferenceName("production"), branchCommit)))
+
+	tests := []struct {
+		ref     string
+		want    string
+		wantErr string
+	}{
+		{ref: "production", want: branchCommit.String()},
+		{ref: "refs/heads/production", want: branchCommit.String()},
+		{ref: "refs/tags/production", want: tagCommit.String()},
+		{ref: "missing", wantErr: `no commits found for ref "missing"`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.ref, func(t *testing.T) {
+			t.Parallel()
+
+			gs := gitSource{
+				url: dir,
+				ref: tt.ref,
+				remote: git.NewRemote(memory.NewStorage(), &config.RemoteConfig{
+					Name: "origin",
+					URLs: []string{dir},
+				}),
+			}
+			got, err := gs.CurrentCommit(t.Context())
+			if tt.wantErr != "" {
+				assert.ErrorContains(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got)
+		})
+	}
 }

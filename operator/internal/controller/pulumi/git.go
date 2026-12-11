@@ -122,13 +122,19 @@ func (gs gitSource) CurrentCommit(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("listing: %w", err)
 	}
+	return resolveRef(refs, gs.ref)
+}
+
+// resolveRef finds ref among refs. A short name is a branch name and matches only
+// refs/heads/<name>, never a tag or other ref with the same short name.
+func resolveRef(refs []*plumbing.Reference, ref string) (string, error) {
+	want := normalizeRefName(ref)
 	for _, r := range refs {
-		if r.Name().String() == gs.ref || r.Name().Short() == gs.ref {
+		if r.Name() == want {
 			return r.Hash().String(), nil
 		}
 	}
-
-	return "", fmt.Errorf("no commits found for ref %q", gs.ref)
+	return "", fmt.Errorf("no commits found for ref %q", ref)
 }
 
 // Change describes the most recent commit on a branch: the commit itself, its first parent, and
