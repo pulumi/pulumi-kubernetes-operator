@@ -24,6 +24,8 @@ import (
 	"github.com/pulumi/pulumi-kubernetes-operator/v2/operator/internal/controller/pulumi"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -500,8 +502,19 @@ func loadImageToKindClusterWithName(name string) error {
 	if v, ok := os.LookupEnv("KIND_CLUSTER"); ok {
 		cluster = v
 	}
-	kindOptions := []string{"load", "docker-image", name, "--name", cluster}
-	cmd := exec.Command("kind", kindOptions...)
+	// Save image archive to load the correct image for GH Runners on Ubuntu 26.04.
+	// Workaround for https://github.com/kubernetes-sigs/kind/issues/3795.
+	dir, err := os.MkdirTemp("", "kind-load-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(dir)
+	archive := filepath.Join(dir, "image.tar")
+	cmd := exec.Command("docker", "save", "--platform", "linux/"+runtime.GOARCH, "-o", archive, name)
+	if err := run(cmd); err != nil {
+		return err
+	}
+	cmd = exec.Command("kind", "load", "image-archive", archive, "--name", cluster)
 	return run(cmd)
 }
 
