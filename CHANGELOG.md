@@ -3,6 +3,8 @@ CHANGELOG
 
 ## Unreleased
 
+- Fix dead Operator SDK links in the build guide [#1426](https://github.com/pulumi/pulumi-kubernetes-operator/pull/1426)
+
 ## 2.11.0 (2026-12-8)
 
 ### New features
