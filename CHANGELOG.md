@@ -3,7 +3,7 @@ CHANGELOG
 
 ## Unreleased
 
-- Add opt-in JSON log output for the workspace agent, enabled by setting `AGENT_JSON_LOG=true` [#952](https://github.com/pulumi/pulumi-kubernetes-operator/issues/952)
+- Add opt-in JSON log output for the workspace pods via the `workspace.logFormat` Helm value (`AGENT_LOG_FORMAT`) [#952](https://github.com/pulumi/pulumi-kubernetes-operator/issues/952)
 
 ## 2.11.0 (2026-12-8)
 

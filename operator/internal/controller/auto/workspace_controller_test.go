@@ -1156,6 +1156,44 @@ func TestNewStatefulSet_ProjectInfoSource(t *testing.T) {
 	})
 }
 
+func TestNewStatefulSet_AgentLogFormat(t *testing.T) {
+	t.Setenv("AGENT_LOG_FORMAT", "json")
+	src := &sourceSpec{ProjectInfo: &projectInfoSource{Name: "myproject", Runtime: "yaml"}}
+	newWorkspace := func(env ...corev1.EnvVar) *autov1alpha1.Workspace {
+		return &autov1alpha1.Workspace{
+			ObjectMeta: metav1.ObjectMeta{Name: "ws-log-format", Namespace: "default"},
+			Spec:       autov1alpha1.WorkspaceSpec{Image: "pulumi/pulumi:latest-nonroot", Env: env},
+		}
+	}
+	logFormat := func(c corev1.Container) []string {
+		var values []string
+		for _, e := range c.Env {
+			if e.Name == "AGENT_LOG_FORMAT" {
+				values = append(values, e.Value)
+			}
+		}
+		return values
+	}
+
+	t.Run("the operator's format reaches every container", func(t *testing.T) {
+		ss, err := newStatefulSet(context.Background(), newWorkspace(), src)
+		require.NoError(t, err)
+		spec := ss.Spec.Template.Spec
+		for _, c := range append(spec.InitContainers, spec.Containers...) {
+			assert.Equal(t, []string{"json"}, logFormat(c), c.Name)
+		}
+	})
+
+	t.Run("a Workspace's own format overrides it", func(t *testing.T) {
+		ss, err := newStatefulSet(context.Background(),
+			newWorkspace(corev1.EnvVar{Name: "AGENT_LOG_FORMAT", Value: "console"}), src)
+		require.NoError(t, err)
+		pulumi := findContainer(ss.Spec.Template.Spec.Containers, "pulumi")
+		require.NotNil(t, pulumi)
+		assert.Equal(t, []string{"console"}, logFormat(*pulumi))
+	})
+}
+
 func TestNewService(t *testing.T) {
 	w := &autov1alpha1.Workspace{
 		ObjectMeta: metav1.ObjectMeta{

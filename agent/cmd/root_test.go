@@ -21,17 +21,17 @@ import (
 	"go.uber.org/zap"
 )
 
-func TestApplyJSONLogMode(t *testing.T) {
-	t.Run("anything but true keeps the console encoder", func(t *testing.T) {
-		for _, v := range []string{"", "True"} {
-			t.Setenv("AGENT_JSON_LOG", v)
-			assert.Equal(t, "console", applyJSONLogMode(zap.NewDevelopmentConfig()).Encoding, v)
+func TestApplyLogFormat(t *testing.T) {
+	t.Run("anything but json keeps the console encoder", func(t *testing.T) {
+		for _, v := range []string{"", "console", "JSON"} {
+			t.Setenv("AGENT_LOG_FORMAT", v)
+			assert.Equal(t, "console", applyLogFormat(zap.NewDevelopmentConfig()).Encoding, v)
 		}
 	})
 
-	t.Run("true encodes JSON with the production keys", func(t *testing.T) {
-		t.Setenv("AGENT_JSON_LOG", "true")
-		zc := applyJSONLogMode(zap.NewDevelopmentConfig())
+	t.Run("json encodes JSON with the production keys", func(t *testing.T) {
+		t.Setenv("AGENT_LOG_FORMAT", "json")
+		zc := applyLogFormat(zap.NewDevelopmentConfig())
 		assert.Equal(t, "json", zc.Encoding)
 		assert.Equal(t, "level", zc.EncoderConfig.LevelKey)
 		assert.Equal(t, "msg", zc.EncoderConfig.MessageKey)

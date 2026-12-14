@@ -21,6 +21,7 @@ import (
 
 	"github.com/spf13/cobra"
 	"go.uber.org/zap"
+	"go.uber.org/zap/zapcore"
 	"k8s.io/client-go/rest"
 	"sigs.k8s.io/controller-runtime/pkg/client/config"
 )
@@ -49,7 +50,7 @@ to use to perform stack operations.`,
 		if !verbose {
 			zc.Level.SetLevel(zap.InfoLevel)
 		}
-		zc = applyJSONLogMode(zc)
+		zc = applyLogFormat(zc)
 		zapLog, err := zc.Build()
 		if err != nil {
 			return err
@@ -67,12 +68,13 @@ to use to perform stack operations.`,
 	},
 }
 
-// applyJSONLogMode switches the logger to JSON when AGENT_JSON_LOG is "true",
-// using the production keys (level, ts, logger, msg) that log pipelines expect.
-func applyJSONLogMode(zc zap.Config) zap.Config {
-	if os.Getenv("AGENT_JSON_LOG") == "true" {
+// applyLogFormat switches the logger to JSON when AGENT_LOG_FORMAT is "json",
+// with the same keys and ISO 8601 times as the operator's JSON logs.
+func applyLogFormat(zc zap.Config) zap.Config {
+	if os.Getenv("AGENT_LOG_FORMAT") == "json" {
 		zc.Encoding = "json"
 		zc.EncoderConfig = zap.NewProductionEncoderConfig()
+		zc.EncoderConfig.EncodeTime = zapcore.ISO8601TimeEncoder
 	}
 	return zc
 }
