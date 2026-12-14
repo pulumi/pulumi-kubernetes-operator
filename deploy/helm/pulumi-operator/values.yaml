@@ -56,6 +56,11 @@ flux:
   # built-in default (100 MiB); set higher for large artifacts, or -1 to disable the limit.
   maxUntarSizeBytes: ""
 
+# Workspace pod configuration
+workspace:
+  # -- Log format of the workspace pods' agent (one of 'json' or 'console'). Empty uses console.
+  logFormat: ""
+
 # -- Extra Environments to be passed to the operator
 extraEnv: []
 

@@ -40,6 +40,10 @@ Look for:
 The workspace pod is where Pulumi deployment activity happens. Use `kubectl logs` (or [stern](https://github.com/stern/stern))
 to see log output from the Pulumi CLI.
 
+To have the agent log JSON in the workspace pods, set `AGENT_LOG_FORMAT=json` on the operator (Helm:
+`--set workspace.logFormat=json`). Changing it restarts every workspace pod. A Stack can override it for its
+`pulumi` container by setting `AGENT_LOG_FORMAT` in `spec.workspaceTemplate.spec.env`, though not through `envFrom`.
+
 ### Force a Update
 
 When a stack fails to deploy for any reason, the system applies a back-off retry strategy. After a few tries,

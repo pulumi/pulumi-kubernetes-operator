@@ -20,6 +20,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -915,6 +916,19 @@ ln -s "/share/source/$FLUX_DIR" /share/workspace
 			statefulset.Spec.Template.Spec.InitContainers[i].Env,
 			common...,
 		)
+	}
+
+	// a Workspace's own AGENT_LOG_FORMAT overrides the operator's
+	if v := os.Getenv("AGENT_LOG_FORMAT"); v != "" {
+		spec := &statefulset.Spec.Template.Spec
+		isSet := func(e corev1.EnvVar) bool { return e.Name == "AGENT_LOG_FORMAT" }
+		for _, containers := range [][]corev1.Container{spec.Containers, spec.InitContainers} {
+			for i := range containers {
+				if !slices.ContainsFunc(containers[i].Env, isSet) {
+					containers[i].Env = append(containers[i].Env, corev1.EnvVar{Name: "AGENT_LOG_FORMAT", Value: v})
+				}
+			}
+		}
 	}
 
 	return statefulset, nil
