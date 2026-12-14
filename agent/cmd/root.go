@@ -49,10 +49,6 @@ to use to perform stack operations.`,
 		if !verbose {
 			zc.Level.SetLevel(zap.InfoLevel)
 		}
-		// Opt-in structured (JSON) logging. Triggered when the controller
-		// (or the workspace-pod spec) sets AGENT_JSON_LOG=true via extraEnv
-		// or Workspace.Spec.Env. Defaults to the human-readable console
-		// encoder used historically to avoid breaking existing log scrapers.
 		zc = applyJSONLogMode(zc)
 		zapLog, err := zc.Build()
 		if err != nil {
@@ -69,6 +65,16 @@ to use to perform stack operations.`,
 		// ignore sync errors: https://github.com/uber-go/zap/pull/347
 		_ = zap.L().Sync()
 	},
+}
+
+// applyJSONLogMode switches the logger to JSON when AGENT_JSON_LOG is "true",
+// using the production keys (level, ts, logger, msg) that log pipelines expect.
+func applyJSONLogMode(zc zap.Config) zap.Config {
+	if os.Getenv("AGENT_JSON_LOG") == "true" {
+		zc.Encoding = "json"
+		zc.EncoderConfig = zap.NewProductionEncoderConfig()
+	}
+	return zc
 }
 
 // Execute adds all child commands to the root command and sets flags appropriately.
