@@ -128,10 +128,18 @@ func (gs gitSource) CurrentCommit(ctx context.Context) (string, error) {
 // resolveRef finds ref among refs. A short name is a branch name and matches only
 // refs/heads/<name>, never a tag or other ref with the same short name.
 func resolveRef(refs []*plumbing.Reference, ref string) (string, error) {
-	want := normalizeRefName(ref)
+	normalizedRefName := normalizeRefName(ref)
 	for _, r := range refs {
-		if r.Name() == want {
+		if r.Name() == normalizedRefName {
 			return r.Hash().String(), nil
+		}
+	}
+	if !strings.HasPrefix(ref, "refs/") {
+		tagRefName := plumbing.NewTagReferenceName(ref)
+		for _, r := range refs {
+			if r.Name() == tagRefName {
+				return "", fmt.Errorf("no commits found for ref %q: no branch has that name, but a tag does; use %q to deploy the tag", ref, tagRefName.String())
+			}
 		}
 	}
 	return "", fmt.Errorf("no commits found for ref %q", ref)
