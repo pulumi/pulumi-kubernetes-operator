@@ -3,7 +3,8 @@ CHANGELOG
 
 ## Unreleased
 
-### Fixes
+## 2.11.1 (2026-12-16)
+
 - Resolve a short `spec.git.branch` name only against branches (`refs/heads/<name>`), never a tag of the same name. A fully qualified ref such as `refs/tags/v1.0.0` still matches exactly.
 
 ## 2.11.0 (2026-12-8)
