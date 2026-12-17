@@ -3,6 +3,8 @@ CHANGELOG
 
 ## Unreleased
 
+- The fetch container exits early for git and Flux sources if /share/workspace exists already, such as in a restarted Pod. [#1537](https://github.com/pulumi/pulumi-kubernetes-operator/pull/1537)
+
 ## 2.11.1 (2026-12-16)
 
 - Resolve a short `spec.git.branch` name only against branches (`refs/heads/<name>`), never a tag of the same name. A fully qualified ref such as `refs/tags/v1.0.0` still matches exactly.

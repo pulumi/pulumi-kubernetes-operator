@@ -676,6 +676,8 @@ func newStatefulSet(ctx context.Context, w *autov1alpha1.Workspace, source *sour
 	// apply the 'fetch' init container
 	if source.Git != nil {
 		script := `
+if [ -L /share/workspace ]; then exit 0; fi
+rm -rf /share/source &&
 /share/agent init -t /share/source --git-url "$GIT_URL" --git-revision "$GIT_REVISION" &&
 ln -s "/share/source/$GIT_DIR" /share/workspace
 		`
@@ -771,6 +773,7 @@ ln -s "/share/source/$GIT_DIR" /share/workspace
 
 	if source.Flux != nil {
 		script := `
+if [ -L /share/workspace ]; then exit 0; fi
 /share/agent init -t /share/source --flux-url "$FLUX_URL" --flux-digest "$FLUX_DIGEST" &&
 ln -s "/share/source/$FLUX_DIR" /share/workspace
 		`
@@ -810,7 +813,7 @@ ln -s "/share/source/$FLUX_DIR" /share/workspace
 	}
 
 	if source.Local != nil {
-		script := `ln -s "$LOCAL_DIR" /share/workspace`
+		script := `ln -sfn "$LOCAL_DIR" /share/workspace`
 		container := corev1.Container{
 			Name:            FetchContainerName,
 			Image:           image,
