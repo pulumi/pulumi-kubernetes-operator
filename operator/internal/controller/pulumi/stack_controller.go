@@ -983,12 +983,14 @@ func (r *StackReconciler) Reconcile(ctx context.Context, request ctrl.Request) (
 				toBeFinalized = nil
 			}
 
-			log.Info("Deleting workspace as reclaim policy is set to delete")
-			err := sess.DeleteWorkspace(ctx)
+			deleted, err := sess.DeleteWorkspace(ctx)
 			if err != nil {
 				return reconcile.Result{}, err
 			}
-			emitEvent(r.Recorder, instance, pulumiv1.WorkspaceDeletedEvent(), "Workspace deleted per reclaim policy")
+			if deleted {
+				log.Info("Deleted workspace as reclaim policy is set to delete")
+				emitEvent(r.Recorder, instance, pulumiv1.WorkspaceDeletedEvent(), "Workspace deleted per reclaim policy")
+			}
 		}
 
 		return reconcile.Result{RequeueAfter: requeueAfter}, saveStatus()
@@ -1862,19 +1864,19 @@ func (sess *stackReconcilerSession) CreateWorkspace(ctx context.Context) error {
 	return nil
 }
 
-// DeleteWorkspace deletes the workspace object. This is manually called when a Stack is successfully synced,
-// and the Stack has a WorkspaceReclaimPolicy of Delete.
-func (sess *stackReconcilerSession) DeleteWorkspace(ctx context.Context) error {
+// DeleteWorkspace deletes the workspace object and reports whether it existed. This is manually called when a
+// Stack is successfully synced, and the Stack has a WorkspaceReclaimPolicy of Delete.
+func (sess *stackReconcilerSession) DeleteWorkspace(ctx context.Context) (bool, error) {
 	if err := sess.kubeClient.Delete(ctx, sess.ws); err != nil {
 		if apierrors.IsNotFound(err) {
-			sess.logger.Info("Workspace object not found; already deleted")
-			return nil
+			sess.logger.V(1).Info("Workspace object not found; already deleted")
+			return false, nil
 		}
 
 		sess.logger.Error(err, "Failed to delete workspace object")
-		return err
+		return false, err
 	}
-	return nil
+	return true, nil
 }
 
 // setupWorkspace sets all the extra configuration specified by the Stack object, after you have
