@@ -125,7 +125,7 @@ func deleteStackCallback(oldObj any) {
 		active.Set(0)
 	}
 
-	// Reset any gauge metrics associated with the old stack.
-	numStacksFailing.With(prometheus.Labels{"namespace": oldStack.Namespace, "name": oldStack.Name}).Set(0)
-	numStacksReconciling.With(prometheus.Labels{"namespace": oldStack.Namespace, "name": oldStack.Name}).Set(0)
+	// Remove the per-stack series so deleted stacks stop appearing in scrapes.
+	numStacksFailing.DeleteLabelValues(oldStack.Namespace, oldStack.Name)
+	numStacksReconciling.DeleteLabelValues(oldStack.Namespace, oldStack.Name)
 }

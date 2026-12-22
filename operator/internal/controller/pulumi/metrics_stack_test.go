@@ -90,8 +90,8 @@ func TestDeleteStackCallbackUnwrapsATombstone(t *testing.T) {
 	deleteStackCallback(cache.DeletedFinalStateUnknown{Key: "alpha/one", Obj: stack})
 
 	require.Equal(t, 0.0, testutil.ToFloat64(numStacks.WithLabelValues(stack.Namespace)))
-	require.Equal(t, 0.0, testutil.ToFloat64(numStacksFailing.WithLabelValues(stack.Namespace, stack.Name)))
-	require.Equal(t, 0.0, testutil.ToFloat64(numStacksReconciling.WithLabelValues(stack.Namespace, stack.Name)))
+	require.Zero(t, testutil.CollectAndCount(numStacksFailing))
+	require.Zero(t, testutil.CollectAndCount(numStacksReconciling))
 }
 
 func TestStacksFailingFollowsLastUpdateState(t *testing.T) {
@@ -130,21 +130,25 @@ func TestStacksReconcilingFollowsReconcilingCondition(t *testing.T) {
 	require.Equal(t, 0.0, reconciling())
 }
 
-func TestDeleteStackCallbackResetsPerStackMetrics(t *testing.T) {
+func TestDeleteStackCallbackRemovesPerStackMetrics(t *testing.T) {
 	cleanUpStackMetrics(t)
 
-	stack := stackIn("test", "test")
-	stack.Status.LastUpdate = &shared.StackUpdateState{State: shared.SucceededStackStateMessage}
+	stack := stackIn("preview", "example")
+	retained := stackIn("prod", stack.Name)
 
-	numStacks.WithLabelValues(stack.Namespace).Set(1)
-	numStacksFailing.WithLabelValues(stack.Namespace, stack.Name).Set(1)
-	numStacksReconciling.WithLabelValues(stack.Namespace, stack.Name).Set(1)
+	for _, existing := range []*pulumiv1.Stack{stack, retained} {
+		newStackCallback(existing)
+		numStacksFailing.WithLabelValues(existing.Namespace, existing.Name).Set(1)
+		numStacksReconciling.WithLabelValues(existing.Namespace, existing.Name).Set(1)
+	}
 
 	deleteStackCallback(stack)
 
 	require.Equal(t, 0.0, testutil.ToFloat64(numStacks.WithLabelValues(stack.Namespace)))
-	require.Equal(t, 0.0, testutil.ToFloat64(numStacksFailing.WithLabelValues(stack.Namespace, stack.Name)))
-	require.Equal(t, 0.0, testutil.ToFloat64(numStacksReconciling.WithLabelValues(stack.Namespace, stack.Name)))
+	require.Equal(t, 1, testutil.CollectAndCount(numStacksFailing))
+	require.Equal(t, 1, testutil.CollectAndCount(numStacksReconciling))
+	require.Equal(t, 1.0, testutil.ToFloat64(numStacksFailing.WithLabelValues(retained.Namespace, retained.Name)))
+	require.Equal(t, 1.0, testutil.ToFloat64(numStacksReconciling.WithLabelValues(retained.Namespace, retained.Name)))
 }
 
 func TestStacksFailingCountsStalledStacks(t *testing.T) {
