@@ -20,6 +20,7 @@ import (
 	"encoding/pem"
 	"testing"
 
+	"github.com/go-git/go-git/v6/plumbing"
 	cryptossh "golang.org/x/crypto/ssh"
 
 	"github.com/pulumi/pulumi-kubernetes-operator/v2/operator/api/pulumi/shared"
@@ -262,4 +263,44 @@ func TestLatestChange(t *testing.T) {
 	assert.Equal(t, tip, change.Commit)
 	assert.Equal(t, parent, change.Parent)
 	assert.ElementsMatch(t, []string{"vendor/foo.go"}, change.Paths)
+}
+
+func TestResolveRef(t *testing.T) {
+	t.Parallel()
+
+	const (
+		branchCommit = "1111111111111111111111111111111111111111"
+		tagCommit    = "2222222222222222222222222222222222222222"
+	)
+	branch := plumbing.NewHashReference(plumbing.NewBranchReferenceName("production"), plumbing.NewHash(branchCommit))
+	tag := plumbing.NewHashReference(plumbing.NewTagReferenceName("production"), plumbing.NewHash(tagCommit))
+
+	orderings := map[string][]*plumbing.Reference{
+		"branch first": {branch, tag},
+		"tag first":    {tag, branch},
+	}
+	for name, refs := range orderings {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			got, err := resolveRef(refs, "production")
+			require.NoError(t, err)
+			assert.Equal(t, branchCommit, got)
+
+			got, err = resolveRef(refs, "refs/heads/production")
+			require.NoError(t, err)
+			assert.Equal(t, branchCommit, got)
+
+			got, err = resolveRef(refs, "refs/tags/production")
+			require.NoError(t, err)
+			assert.Equal(t, tagCommit, got)
+		})
+	}
+
+	t.Run("tag only", func(t *testing.T) {
+		t.Parallel()
+		_, err := resolveRef([]*plumbing.Reference{tag}, "production")
+		assert.ErrorContains(t, err, `no commits found for ref "production"`)
+		assert.ErrorContains(t, err, `use "refs/tags/production"`)
+	})
 }
