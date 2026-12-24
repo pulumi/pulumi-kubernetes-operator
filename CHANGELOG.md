@@ -5,6 +5,7 @@ CHANGELOG
 
 - The fetch container exits early for git and Flux sources if /share/workspace exists already, such as in a restarted Pod. [#1537](https://github.com/pulumi/pulumi-kubernetes-operator/pull/1537)
 - A Stack with `workspaceReclaimPolicy: Delete` no longer emits a `WorkspaceDeleted` event on every reconcile once its workspace is already gone [#1519](https://github.com/pulumi/pulumi-kubernetes-operator/issues/1519)
+- Fix dead Operator SDK links in the build guide [#1426](https://github.com/pulumi/pulumi-kubernetes-operator/pull/1426)
 
 ## 2.11.1 (2026-12-16)
 
