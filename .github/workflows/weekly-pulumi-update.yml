@@ -19,7 +19,7 @@ jobs:
     steps:
       - name: Fetch secrets from ESC
         id: esc-secrets
-        uses: pulumi/esc-action@b061167a29bad21ea5ff1fca900addb89227c49b # v3
+        uses: pulumi/esc-action@4860d50a985a7a49af2e27b25ca42a4b8b85372f # v4
       - name: Checkout Repo
         uses: actions/checkout@v4
       - name: Unshallow clone for tags
